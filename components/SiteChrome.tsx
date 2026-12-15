@@ -9,11 +9,7 @@ export async function SiteHeader() {
   return (
     <header className="site-header">
       <Link href="/" className="brand">
-        <span className="mark">TC</span>
-        <span>
-          <small>Recruitment</small>
-          <strong>Talent Crafters</strong>
-        </span>
+        <img className="brand-logo" src="/talent-crafters-logo.jpg" alt="Talent Crafters" />
       </Link>
       <input id="nav-toggle" className="nav-toggle" type="checkbox" />
       <label className="nav-button" htmlFor="nav-toggle">Menu</label>

@@ -32,6 +32,7 @@ import {
   getUserByEmail,
   getUserById,
   isSaved,
+  listIndustries,
   listUsers,
   markNotificationsRead,
   saveCandidate,
@@ -134,11 +135,12 @@ export async function registerCandidateAction(formData: FormData) {
   const years = Number(formData.get("years"));
   const qualification = clean(formData.get("qualification"), 80);
   const file = formData.get("cv");
-  const jobIds = [...new Set(formData.getAll("jobs").map((item) => clean(item, 80)))].filter(Boolean);
+  const sectors = [...new Set(formData.getAll("sectors").map((item) => clean(item, 80)))].filter(Boolean);
+  const knownSectors = new Set(listIndustries().map((item) => item.name));
   if (!firstName || !surname || !validEmail(email) || phone.length < 7 || !validPassword(password) || !country || !location || !career || !qualification) {
     redirect("/register/candidate?error=invalid");
   }
-  if (jobIds.length !== 2 || jobIds.some((id) => getJob(id)?.status !== "published")) {
+  if (!sectors.length || sectors.some((sector) => !knownSectors.has(sector))) {
     redirect("/register/candidate?error=jobs");
   }
   if (!Number.isInteger(years) || years < 0 || years > 60) redirect("/register/candidate?error=invalid");
@@ -156,7 +158,7 @@ export async function registerCandidateAction(formData: FormData) {
       phone,
       country,
       location,
-      career_field: career,
+      career_field: sectors.join("; "),
       years_experience: years,
       qualification,
       cv_path: stored.relative,
@@ -166,17 +168,16 @@ export async function registerCandidateAction(formData: FormData) {
       whatsapp_opt_in: formData.get("whatsapp") === "yes" ? 1 : 0,
       email_opt_in: 1,
     });
-    for (const jobId of jobIds) {
-      await lodgeApplication(userId, fullName, stored.relative, stored.name, jobId, "Chosen during registration");
-    }
   } catch (error) {
     deleteUser(userId);
     const message = error instanceof Error ? error.message : "";
     redirect(`/register/candidate?error=${message.includes("5 MB") ? "size" : message.includes("UNIQUE") ? "applied" : "cv"}`);
   }
+  const { applyForCandidate } = await import("./placement");
+  await applyForCandidate(userId);
   audit(userId, "register", "candidate", userId, email);
   for (const admin of adminIds()) {
-    await notify({ userId: admin.id, title: "New candidate registration", body: `${fullName} is waiting for account approval and applied for two vacancies.`, href: "/admin/candidates" });
+    await notify({ userId: admin.id, title: "New candidate registration", body: `${fullName} is waiting for account approval. Sectors: ${sectors.join(", ")}.`, href: "/admin/candidates" });
   }
   await createSession(userId);
   redirect("/candidate?notice=pending");
