@@ -6,7 +6,7 @@ import { PublicShell } from "@/components/SiteChrome";
 import { SubmitButton } from "@/components/SubmitButton";
 import { registerCandidateAction } from "@/lib/actions";
 import { COUNTRIES, QUALIFICATIONS } from "@/lib/constants";
-import { listIndustries, searchJobs } from "@/lib/repo";
+import { listIndustries } from "@/lib/repo";
 
 export const metadata: Metadata = { title: "Candidate registration" };
 export const dynamic = "force-dynamic";
@@ -14,13 +14,12 @@ export const dynamic = "force-dynamic";
 export default async function CandidateRegisterPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
   const query = await searchParams;
   const industries = listIndustries();
-  const openJobs = searchJobs({ pageSize: 200 }, true).rows;
   return (
     <PublicShell>
       <section className="wrap" style={{ maxWidth: 860, margin: "0 auto" }}>
         <p className="kicker">Candidates</p>
         <h1 style={{ fontSize: "3.2rem" }}>Create your profile</h1>
-        <p className="muted" style={{ margin: "0.6rem 0 1rem" }}>Only a registered candidate can apply. Choose your field and two open vacancies. When a new role is published in that field, you will get a notification to apply. Accounts stay pending until an administrator approves them.</p>
+        <p className="muted" style={{ margin: "0.6rem 0 1rem" }}>Only a registered candidate can apply. Choose the sectors you want to work in. When a vacancy is published in one of those sectors, you are applied if it matches your country. Accounts stay pending until an administrator approves them.</p>
         <Flash error={query.error} />
         <form action={registerCandidateAction} className="card" style={{ display: "grid", gap: "0.8rem" }}>
           <input className="sr-only" name="website" tabIndex={-1} autoComplete="off" />
@@ -50,23 +49,7 @@ export default async function CandidateRegisterPage({ searchParams }: { searchPa
               <select name="qualification" required defaultValue=""><option value="">Select</option>{QUALIFICATIONS.map((item) => <option key={item}>{item}</option>)}</select>
             </label>
           </div>
-          {openJobs.length < 2 ? (
-            <p className="muted">Two published vacancies are needed before registration can include applications.</p>
-          ) : (
-            <JobPick jobs={openJobs.map((job) => ({
-              id: job.id,
-              title: job.title,
-              company_name: job.company_name || "Company",
-              country: job.country,
-              city: job.city,
-              location: job.location,
-              industry: job.industry,
-              category: job.category,
-              employment_type: job.employment_type,
-              experience_level: job.experience_level,
-              salary_text: job.salary_text,
-            }))} />
-          )}
+          <JobPick sectors={industries.map((item) => item.name)} />
           <label>CV upload<input name="cv" type="file" accept=".pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document" required /></label>
           <label className="check-grid"><span><input type="checkbox" name="whatsapp" value="yes" /> Send optional WhatsApp updates when a provider is configured</span></label>
           <label className="check-grid"><span><input type="checkbox" name="consent" value="yes" required /> I agree to the processing of my profile and CV as described in the <Link href="/privacy">privacy notice</Link>.</span></label>

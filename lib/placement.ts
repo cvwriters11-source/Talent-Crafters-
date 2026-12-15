@@ -57,12 +57,11 @@ export function publishEmailedJobs() {
 }
 
 function fits(profile: { career_field: string; country: string }, job: { industry: string | null; category: string | null; title: string; country: string | null }) {
-  const field = profile.career_field.trim().toLowerCase();
-  if (field.length < 3) return false;
+  const fields = profile.career_field.split(";").map((item) => item.trim().toLowerCase()).filter((item) => item.length >= 3);
+  if (!fields.length) return false;
   const industry = (job.industry || "").toLowerCase();
   const category = (job.category || "").toLowerCase();
-  const title = job.title.toLowerCase();
-  const careerMatch = field === industry || field === category || industry.includes(field) || title.includes(field) || (category.length > 3 && field.includes(category));
+  const careerMatch = fields.some((field) => field === industry || field === category || industry.includes(field));
   if (!careerMatch) return false;
   const home = profile.country.trim().toLowerCase();
   const place = (job.country || "").trim().toLowerCase();

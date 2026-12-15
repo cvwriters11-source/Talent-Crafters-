@@ -11,7 +11,7 @@ export function Flash({ notice, error }: { notice?: string; error?: string }) {
       size: "That CV is larger than 5 MB.",
       missing: "Upload a CV before you apply.",
       applied: "You have already applied for this vacancy.",
-      jobs: "Choose exactly two open vacancies to apply for.",
+      jobs: "Choose at least one sector.",
       closed: "This vacancy is not open for applications.",
       password: "The current password is wrong, or the new one is too short.",
       confirm: "Type DELETE to confirm account removal.",
