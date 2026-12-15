@@ -206,11 +206,7 @@ export function Dash({
     <div className="dash">
       <aside className="side">
         <Link href="/" className="side-brand">
-          <span className="mark">TC</span>
-          <span>
-            <small>Recruitment</small>
-            <strong>Talent Crafters</strong>
-          </span>
+          <img className="side-logo" src="/talent-crafters-logo.jpg" alt="Talent Crafters" />
         </Link>
         <nav className="side-nav" aria-label="Dashboard">
           {links[group].map((item) => (
