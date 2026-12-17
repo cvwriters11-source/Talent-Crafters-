@@ -53,7 +53,7 @@ export default async function CandidateRegisterPage({ searchParams }: { searchPa
           {openJobs.length < 2 ? (
             <p className="muted">Two published vacancies are needed before registration can include applications.</p>
           ) : (
-            <JobPick jobs={openJobs.map((job) => ({ id: job.id, title: job.title, company_name: job.company_name, country: job.country, location: job.location, industry: job.industry }))} />
+            <JobPick jobs={openJobs.map((job) => ({ id: job.id, title: job.title, company_name: job.company_name || "Employer", country: job.country, location: job.location, industry: job.industry }))} />
           )}
           <label>CV upload<input name="cv" type="file" accept=".pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document" required /></label>
           <label className="check-grid"><span><input type="checkbox" name="whatsapp" value="yes" /> Send optional WhatsApp updates when a provider is configured</span></label>

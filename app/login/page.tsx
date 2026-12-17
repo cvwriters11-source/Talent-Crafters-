@@ -19,7 +19,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
         <Flash error={query.error} />
         <form action={loginAction} className="card" style={{ display: "grid", gap: "0.8rem" }}>
           <input type="hidden" name="next" value={next} />
-          <label>Email<input name="email" type="email" required autoComplete="username" /></label>
+          <label>Email or username<input name="email" type="text" required autoComplete="username" /></label>
           <label>Password<input name="password" type="password" required autoComplete="current-password" /></label>
           <SubmitButton>Sign in</SubmitButton>
         </form>

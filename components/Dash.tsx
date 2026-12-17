@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Logo } from "@/components/Logo";
 import { logoutAction } from "@/lib/actions";
 import { unreadCount } from "@/lib/repo";
 
@@ -60,12 +61,8 @@ export function Dash({
   return (
     <div className="dash">
       <aside className="side">
-        <Link href="/" className="brand" style={{ color: "white", marginBottom: "1.2rem" }}>
-          <span className="mark">TC</span>
-          <span>
-            <small>Recruitment</small>
-            <strong>Talent Crafters</strong>
-          </span>
+        <Link href="/" className="brand" aria-label="Talent Crafters home" style={{ color: "white", marginBottom: "1.2rem" }}>
+          <Logo tagline={false} />
         </Link>
         {links[group].map((item) => (
           <Link key={item.href} href={item.href} className={path === item.href ? "active" : ""}>

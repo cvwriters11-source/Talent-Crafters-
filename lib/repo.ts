@@ -1003,6 +1003,55 @@ export function recentCompanies() {
   return all<CompanyRow>("SELECT * FROM companies WHERE source = 'discovered' ORDER BY created_at DESC LIMIT 6");
 }
 
+export function companiesWithEmail(countries: readonly string[]) {
+  const marks = countries.map(() => "?").join(",");
+  return all<CompanyRow & { contact_email: string; proposal_status: string | null }>(
+    `SELECT c.*,
+        COALESCE(NULLIF(c.hr_email, ''), NULLIF(c.recruitment_email, ''), c.general_email) AS contact_email,
+        o.status AS proposal_status
+     FROM companies c
+     LEFT JOIN company_outreach o ON o.company_id = c.id
+     WHERE c.country IN (${marks})
+       AND c.email_status != 'unavailable'
+       AND COALESCE(NULLIF(c.hr_email, ''), NULLIF(c.recruitment_email, ''), NULLIF(c.general_email, '')) IS NOT NULL
+     ORDER BY datetime(c.created_at) DESC
+     LIMIT 20`,
+    [...countries],
+  );
+}
+
+export function countCompaniesWithEmail(countries: readonly string[]) {
+  const marks = countries.map(() => "?").join(",");
+  return one<{ count: number }>(
+    `SELECT COUNT(*) AS count FROM companies
+     WHERE country IN (${marks})
+       AND email_status != 'unavailable'
+       AND COALESCE(NULLIF(hr_email, ''), NULLIF(recruitment_email, ''), NULLIF(general_email, '')) IS NOT NULL`,
+    [...countries],
+  )?.count ?? 0;
+}
+
+export function outreachFor(companyId: string) {
+  return one<{ company_id: string; email: string; status: string }>("SELECT * FROM company_outreach WHERE company_id = ?", [companyId]);
+}
+
+export function saveOutreach(companyId: string, email: string, status: string) {
+  exec(
+    `INSERT INTO company_outreach (company_id, email, status, sent_at)
+     VALUES (?, ?, ?, ?)
+     ON CONFLICT(company_id) DO UPDATE SET email = excluded.email, status = excluded.status, sent_at = excluded.sent_at`,
+    [companyId, email, status, timestamp()],
+  );
+}
+
+export function registeredCandidates() {
+  return all<{ id: string; full_name: string; cv_path: string | null; cv_original_name: string | null }>(
+    `SELECT u.id, cp.full_name, cp.cv_path, cp.cv_original_name
+     FROM users u JOIN candidate_profiles cp ON cp.user_id = u.id
+     WHERE u.role = 'candidate' AND u.status IN ('active', 'pending')`,
+  );
+}
+
 export function featuredEmployers() {
   return all<CompanyRow>(
     `SELECT c.*, COUNT(j.id) AS vacancy_count FROM companies c

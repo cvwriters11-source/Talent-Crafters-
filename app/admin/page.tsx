@@ -2,8 +2,8 @@ import Link from "next/link";
 import { Dash } from "@/components/Dash";
 import { Flash } from "@/components/Flash";
 import { requireUser } from "@/lib/auth";
-import { applicationsByStatus, jobsByIndustry, platformStats, recentCompanies } from "@/lib/repo";
-import { STATUS_LABELS } from "@/lib/constants";
+import { applicationsByStatus, companiesWithEmail, countCompaniesWithEmail, jobsByIndustry, platformStats } from "@/lib/repo";
+import { HIRING_COUNTRIES, STATUS_LABELS } from "@/lib/constants";
 
 export const dynamic = "force-dynamic";
 
@@ -14,11 +14,11 @@ export default async function AdminHome({ searchParams }: { searchParams: Promis
   const industries = jobsByIndustry();
   const statuses = applicationsByStatus();
   const maxIndustry = Math.max(1, ...industries.map((item) => item.count));
-  const recent = recentCompanies();
+  const recent = companiesWithEmail(HIRING_COUNTRIES);
   const cards = [
     ["Candidates", stats.candidates],
     ["Recruiters", stats.recruiters],
-    ["Companies", stats.companies],
+    ["Companies with email", countCompaniesWithEmail(HIRING_COUNTRIES)],
     ["Discovered jobs", stats.discovered],
     ["Published jobs", stats.published],
     ["Applications", stats.applications],
@@ -49,19 +49,21 @@ export default async function AdminHome({ searchParams }: { searchParams: Promis
           <p style={{ marginTop: "0.8rem" }}><Link href="/admin/discovery">Open the discovery centre</Link></p>
         </article>
       </div>
-      <h2 style={{ margin: "1.2rem 0 0.6rem" }}>Recently discovered companies</h2>
+      <h2 style={{ margin: "1.2rem 0 0.6rem" }}>Companies with an email address</h2>
+      <p className="muted">Hiring search is limited to {HIRING_COUNTRIES.join(", ")}. Each company email receives one recruitment proposal. New jobs in these countries are applied for every registered candidate.</p>
       <div className="table-wrap">
         <table>
-          <thead><tr><th>Company</th><th>Country</th><th>Email status</th><th>Discovered</th></tr></thead>
+          <thead><tr><th>Company</th><th>Country</th><th>Email for candidates</th><th>Proposal</th></tr></thead>
           <tbody>
             {recent.map((company) => (
               <tr key={company.id}>
                 <td><Link href={`/admin/companies/${company.id}`}>{company.name}</Link></td>
                 <td>{company.country || "—"}</td>
-                <td><span className={`pill ${company.email_status}`}>{STATUS_LABELS[company.email_status]}</span></td>
-                <td>{company.discovered_at || company.created_at}</td>
+                <td>{company.contact_email}</td>
+                <td>{company.proposal_status === "sent" ? "Emailed" : company.proposal_status === "not_configured" ? "Waiting for email setup" : company.proposal_status || "Not sent yet"}</td>
               </tr>
             ))}
+            {recent.length === 0 && <tr><td colSpan={4}>No company in these countries has a published email address yet.</td></tr>}
           </tbody>
         </table>
       </div>

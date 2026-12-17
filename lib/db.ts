@@ -43,7 +43,7 @@ function seed(db: DatabaseSync) {
     contact_email: "hello@talentcrafters.com",
     contact_phone: "+27 10 500 2200",
     contact_address: "Sandton, Johannesburg, South Africa",
-    contact_whatsapp: "+27105002200",
+    contact_whatsapp: "+27611283930",
     social_linkedin: "https://www.linkedin.com",
     social_facebook: "https://www.facebook.com",
     social_instagram: "https://www.instagram.com",
@@ -85,6 +85,7 @@ function seed(db: DatabaseSync) {
     }),
   };
   for (const [key, value] of Object.entries(defaults)) insertSetting.run(key, value);
+  db.prepare("UPDATE settings SET value = ? WHERE key = 'contact_whatsapp' AND value = '+27105002200'").run(defaults.contact_whatsapp);
 
   const industryCount = db.prepare("SELECT COUNT(*) AS count FROM industries").get() as { count: number };
   if (industryCount.count === 0) {
@@ -148,7 +149,15 @@ export function ftsEnabled() {
 }
 
 export function getDb() {
-  if (globalForDb.__tcDb) return globalForDb.__tcDb;
+  if (globalForDb.__tcDb) {
+    globalForDb.__tcDb.exec(`CREATE TABLE IF NOT EXISTS company_outreach (
+      company_id TEXT PRIMARY KEY,
+      email TEXT NOT NULL,
+      status TEXT NOT NULL,
+      sent_at TEXT
+    )`);
+    return globalForDb.__tcDb;
+  }
   const db = new DatabaseSync(path.join(dataDir(), "talent.db"));
   db.exec(`
     PRAGMA journal_mode = WAL;
@@ -409,6 +418,12 @@ export function getDb() {
   }
   globalForDb.__tcFts = fts;
   seed(db);
+  db.exec(`CREATE TABLE IF NOT EXISTS company_outreach (
+    company_id TEXT PRIMARY KEY,
+    email TEXT NOT NULL,
+    status TEXT NOT NULL,
+    sent_at TEXT
+  )`);
   globalForDb.__tcDb = db;
   return db;
 }

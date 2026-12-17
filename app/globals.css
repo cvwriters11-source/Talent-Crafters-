@@ -53,17 +53,40 @@ p { margin: 0; }
   backdrop-filter: blur(14px);
 }
 .brand { display: flex; align-items: center; gap: 0.75rem; text-decoration: none; color: white; }
-.mark {
-  width: 2.4rem; height: 2.4rem; display: grid; place-items: center;
-  background: var(--gold); color: #042026; font-family: var(--serif); font-size: 1rem;
+.logo-mark { flex: none; }
+.logo-divider { width: 1px; align-self: stretch; background: var(--line); }
+.logo-words { display: flex; flex-direction: column; line-height: 1; }
+.logo-words strong, .logo-words em {
+  font-family: var(--serif); font-style: normal; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em;
 }
-.brand small { display: block; letter-spacing: 0.18em; text-transform: uppercase; font-size: 0.62rem; color: var(--gold); }
-.brand strong { display: block; font-size: 1rem; letter-spacing: 0.01em; }
+.logo-words strong { font-size: 1.15rem; color: white; }
+.logo-words em { font-size: 0.95rem; color: var(--gold); margin-top: 0.1rem; letter-spacing: 0.08em; }
+.logo-words small {
+  margin-top: 0.3rem; padding-top: 0.25rem; border-top: 1px solid var(--gold);
+  font-size: 0.6rem; font-style: italic; color: var(--gold-2); white-space: nowrap;
+}
+@media (max-width: 560px) { .logo-words small { display: none; } }
 .nav-toggle { position: absolute; opacity: 0; pointer-events: none; }
 .nav-button { display: none; border: 1px solid var(--line); background: transparent; color: white; padding: 0.45rem 0.7rem; }
-.nav { display: flex; align-items: center; gap: 1.25rem; }
+.nav { display: flex; align-items: center; gap: 1.25rem; order: 2; margin-left: auto; }
 .nav a { text-decoration: none; font-size: 0.92rem; letter-spacing: 0.04em; }
 .nav a:hover { color: var(--gold-2); }
+.header-actions { display: flex; align-items: center; gap: 0.6rem; order: 3; }
+.whatsapp-btn {
+  display: inline-flex; align-items: center; gap: 0.45rem;
+  padding: 0.5rem 0.8rem; border: 1px solid var(--gold); color: var(--gold-2);
+  text-decoration: none; text-transform: uppercase; letter-spacing: 0.1em; font-size: 0.74rem; font-weight: 650;
+  transition: background 0.2s, color 0.2s;
+}
+.whatsapp-btn:hover, .whatsapp-btn:focus-visible { background: var(--gold); color: #042026; }
+@media (max-width: 1180px) {
+  .site-header { padding-inline: 4vw; }
+  .logo-words small { display: none; }
+  .nav { gap: 0.9rem; }
+  .nav a { font-size: 0.86rem; }
+  .whatsapp-btn { padding: 0.5rem; }
+  .whatsapp-btn span { display: none; }
+}
 
 .btn, button.btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 0.4rem;
@@ -259,10 +282,12 @@ th { font-size: 0.75rem; letter-spacing: 0.08em; text-transform: uppercase; colo
   }
   .search-card { grid-template-columns: 1fr; }
   .hero-photos { min-height: 320px; }
-  .nav-button { display: inline-flex; }
-  .nav { display: none; position: absolute; top: 70px; left: 0; right: 0; flex-direction: column; align-items: stretch; background: #03181f; padding: 1rem 6vw 1.2rem; border-bottom: 1px solid var(--line); }
-  .nav-toggle:checked ~ .nav { display: flex; }
   .photo-band img, .photo-band img:first-child { height: 220px; min-height: 0; }
+}
+@media (max-width: 760px) {
+  .nav-button { display: inline-flex; }
+  .nav { display: none; position: absolute; top: 100%; left: 0; right: 0; flex-direction: column; align-items: stretch; background: #03181f; padding: 1rem 6vw 1.2rem; border-bottom: 1px solid var(--line); }
+  .nav-toggle:checked ~ .nav { display: flex; }
 }
 @media (prefers-reduced-motion: reduce) {
   * { scroll-behavior: auto !important; transition: none !important; }

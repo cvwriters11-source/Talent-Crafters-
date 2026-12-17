@@ -1,4 +1,4 @@
-import { ADZUNA_COUNTRY_CODES, USER_AGENT } from "./constants";
+import { ADZUNA_COUNTRY_CODES, HIRING_COUNTRIES, USER_AGENT } from "./constants";
 import {
   classifyEmail,
   domainsMatch,
@@ -159,7 +159,7 @@ async function fromHimalayas(query: string): Promise<RawVacancy[]> {
       return `${text(job.title)} ${text(job.companyName)} ${text(job.excerpt)}`.toLowerCase().includes(needle);
     })
     .slice(0, 20)
-    .map((item) => {
+    .map((item): RawVacancy | null => {
       const job = asRecord(item);
       const restrictions = Array.isArray(job.locationRestrictions) ? job.locationRestrictions.map(text).join(", ") : text(job.locationRestrictions);
       const level = Array.isArray(job.seniority) ? job.seniority.map(text).join(", ") : text(job.seniority);
@@ -341,7 +341,7 @@ export async function runDiscovery(options: {
       const country = inferCountry(`${vacancy.location} ${description.slice(0, 400)}`);
       const industry = inferIndustry(`${vacancy.category} ${vacancy.title} ${description.slice(0, 500)}`, industries);
       const category = categories.find((item) => `${vacancy.category} ${vacancy.title}`.toLowerCase().includes(item.toLowerCase())) || vacancy.category.slice(0, 80) || "Other";
-      if (!matchesFilters({ country, industry, category, location: vacancy.location }, filters)) continue;
+      if (!matchesFilters({ country, industry, category, location: vacancy.location }, { ...filters, countries: [...HIRING_COUNTRIES] })) continue;
       if (duplicateJob({ sourceUrl: vacancy.url, reference: extractReference(description), companyName: vacancy.company, title: vacancy.title, country })) {
         duplicates += 1;
         continue;
@@ -383,7 +383,11 @@ export async function runDiscovery(options: {
       const requirements = sectionAfter(description, ["requirements", "what you will need", "what you'll need", "your profile"]);
       const qualifications = sectionAfter(description, ["qualifications", "education"]);
       try {
-        createJob({
+        const { proposeToCompany, applyRegisteredCandidates } = await import("./region");
+        if (company.country && HIRING_COUNTRIES.includes(company.country as (typeof HIRING_COUNTRIES)[number])) {
+          await proposeToCompany(company.id, vacancy.title);
+        }
+        const jobId = createJob({
           company_id: company.id,
           posted_by: null,
           title: vacancy.title.slice(0, 180),
@@ -409,6 +413,7 @@ export async function runDiscovery(options: {
           source_name: vacancy.sourceName,
           status: "pending",
         });
+        await applyRegisteredCandidates(jobId);
         created += 1;
       } catch {
         duplicates += 1;

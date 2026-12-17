@@ -1,4 +1,10 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <rect width="64" height="64" fill="#0b1c33"/>
-  <text x="32" y="42" text-anchor="middle" font-family="Georgia" font-size="26" fill="#e6d3a1">TC</text>
+  <rect width="64" height="64" rx="10" fill="#041c24"/>
+  <g transform="translate(-1 6) scale(0.9)">
+    <path d="M3 45 C 19 31, 43 15, 63 9 C 45 19, 25 33, 11 49 Z" fill="#0c6e74"/>
+    <path d="M6 12 H34 V19 H24 V46 H16 V19 H6 Z" fill="#ffffff"/>
+    <path d="M52 22 A14 14 0 1 0 52 42" fill="none" stroke="#1aa7a8" stroke-width="7" stroke-linecap="round"/>
+    <circle cx="56" cy="13" r="3.4" fill="#ffffff"/>
+    <path d="M65 1.5 l1.6 3.3 3.6 .5 -2.6 2.5 .6 3.6 -3.2 -1.7 -3.2 1.7 .6 -3.6 -2.6 -2.5 3.6 -.5 z" fill="#5ee0d8"/>
+  </g>
 </svg>

@@ -3,8 +3,14 @@ export const SITE_NAME = "Talent Crafters Recruitment";
 export const USER_AGENT =
   "TalentCraftersDiscovery/1.0 (public vacancy aggregation for admin review; +https://talentcrafters.local/contact)";
 
+export const HIRING_COUNTRIES = ["South Africa", "Botswana", "Zimbabwe", "Eswatini", "Lesotho"] as const;
+
 export const COUNTRIES = [
   "South Africa",
+  "Botswana",
+  "Zimbabwe",
+  "Eswatini",
+  "Lesotho",
   "Nigeria",
   "Kenya",
   "Ghana",
