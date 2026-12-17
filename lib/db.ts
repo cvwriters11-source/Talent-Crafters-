@@ -8,7 +8,8 @@ import { slugify } from "./extract";
 const globalForDb = globalThis as unknown as { __tcDb?: DatabaseSync; __tcFts?: boolean };
 
 export function dataDir() {
-  const dir = path.join(process.cwd(), "data");
+  // Vercel functions can only write to /tmp, which is wiped whenever an instance is recycled.
+  const dir = process.env.VERCEL ? path.join("/tmp", "talentcrafters-data") : path.join(process.cwd(), "data");
   fs.mkdirSync(dir, { recursive: true });
   fs.mkdirSync(path.join(dir, "cvs"), { recursive: true });
   return dir;
