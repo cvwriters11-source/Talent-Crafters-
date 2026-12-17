@@ -995,6 +995,10 @@ export function jobsByIndustry() {
   );
 }
 
+export function pendingJobCount() {
+  return one<{ count: number }>("SELECT COUNT(*) AS count FROM jobs WHERE status = 'pending'")?.count ?? 0;
+}
+
 export function applicationsByStatus() {
   return all<{ status: string; count: number }>("SELECT status, COUNT(*) AS count FROM applications GROUP BY status");
 }

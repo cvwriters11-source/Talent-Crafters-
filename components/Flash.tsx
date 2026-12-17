@@ -34,6 +34,12 @@ export function Flash({ notice, error }: { notice?: string; error?: string }) {
     );
   }
   if (/^\d+$/.test(notice)) return <p className="notice">Notifications queued for {notice} people.</p>;
+  if (notice === "none-selected") return <p className="notice">Tick at least one vacancy first.</p>;
+  const decided = notice.match(/^(published|approved|rejected|deleted)-(\d+)$/);
+  if (decided) {
+    const count = Number(decided[2]);
+    return <p className="notice">{count} {count === 1 ? "vacancy" : "vacancies"} {decided[1]}.</p>;
+  }
   const notes: Record<string, string> = {
     saved: "Changes saved.",
     pending: "Your registration is with the administrator for approval. You can review your details while you wait.",

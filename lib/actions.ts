@@ -496,30 +496,67 @@ export async function setAccountStatusAction(formData: FormData) {
   redirect(user.role === "candidate" ? "/admin/candidates?notice=saved" : "/admin/recruiters?notice=saved");
 }
 
+const jobDecisions: Record<string, string> = {
+  approve: "approved",
+  publish: "published",
+  unpublish: "unpublished",
+  reject: "rejected",
+  archive: "archived",
+  expire: "expired",
+};
+
+function approvalsReturn(formData: FormData) {
+  const target = clean(formData.get("returnTo"), 400);
+  return target.startsWith("/admin/approvals") ? target : null;
+}
+
+function withNotice(target: string, notice: string) {
+  const url = new URL(target, "http://local");
+  url.searchParams.set("notice", notice);
+  return `${url.pathname}${url.search}`;
+}
+
 export async function moderateJobAction(formData: FormData) {
   const actor = await requireUser(["admin", "super_admin"]);
   const job = getJob(clean(formData.get("jobId"), 80));
   const decision = clean(formData.get("decision"), 20);
-  if (!job) redirect("/admin/jobs");
+  const returnTo = approvalsReturn(formData);
+  if (!job) redirect(returnTo ?? "/admin/jobs");
   if (decision === "delete") {
     const removed = deleteJob(job.id);
     if (!removed) redirect(`/admin/jobs/${job.id}?error=applications`);
     audit(actor.id, "delete_job", "job", job.id, job.title);
-    redirect("/admin/jobs?notice=deleted");
+    redirect(returnTo ? withNotice(returnTo, "deleted-1") : "/admin/jobs?notice=deleted");
   }
-  const statusMap: Record<string, string> = {
-    approve: "approved",
-    publish: "published",
-    unpublish: "unpublished",
-    reject: "rejected",
-    archive: "archived",
-    expire: "expired",
-  };
-  const status = statusMap[decision];
+  const status = jobDecisions[decision];
   if (!status) redirect(`/admin/jobs/${job.id}`);
+  await applyJobDecision(actor.id, job, status, multiline(formData.get("reason"), 500));
+  revalidatePath("/jobs");
+  redirect(returnTo ? withNotice(returnTo, `${status}-1`) : `/admin/jobs/${job.id}?notice=saved`);
+}
+
+export async function bulkModerateJobsAction(formData: FormData) {
+  const actor = await requireUser(["admin", "super_admin"]);
+  const decision = clean(formData.get("decision"), 20);
+  const returnTo = approvalsReturn(formData) ?? "/admin/approvals";
+  const status = ["publish", "approve", "reject"].includes(decision) ? jobDecisions[decision] : null;
+  const ids = [...new Set(formData.getAll("jobIds").map((value) => clean(value, 80)).filter(Boolean))].slice(0, 200);
+  if (!status || ids.length === 0) redirect(withNotice(returnTo, "none-selected"));
   const reason = multiline(formData.get("reason"), 500);
-  updateJob(job.id, { status, rejection_reason: decision === "reject" ? reason : job.rejection_reason });
-  audit(actor.id, "job_status", "job", job.id, status);
+  let changed = 0;
+  for (const id of ids) {
+    const job = getJob(id);
+    if (!job || job.status === status) continue;
+    await applyJobDecision(actor.id, job, status, reason);
+    changed += 1;
+  }
+  revalidatePath("/jobs");
+  redirect(withNotice(returnTo, `${status}-${changed}`));
+}
+
+async function applyJobDecision(actorId: string, job: NonNullable<ReturnType<typeof getJob>>, status: string, reason: string) {
+  updateJob(job.id, { status, rejection_reason: status === "rejected" ? reason || null : job.rejection_reason });
+  audit(actorId, "job_status", "job", job.id, status);
   if (job.posted_by) {
     await notify({
       userId: job.posted_by,
@@ -540,8 +577,6 @@ export async function moderateJobAction(formData: FormData) {
       });
     }
   }
-  revalidatePath("/jobs");
-  redirect(`/admin/jobs/${job.id}?notice=saved`);
 }
 
 export async function editJobAction(formData: FormData) {
