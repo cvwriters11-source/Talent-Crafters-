@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Flash } from "@/components/Flash";
 import { JobPick } from "@/components/JobPick";
 import { PublicShell } from "@/components/SiteChrome";
+import { PasswordInput } from "@/components/PasswordInput";
 import { SubmitButton } from "@/components/SubmitButton";
 import { registerCandidateAction } from "@/lib/actions";
 import { COUNTRIES, QUALIFICATIONS } from "@/lib/constants";
@@ -34,7 +35,7 @@ export default async function CandidateRegisterPage({ searchParams }: { searchPa
           </div>
           <div className="field-row">
             <label>Location<input name="location" required placeholder="City or town" autoComplete="address-level2" /></label>
-            <label>Password<input name="password" type="password" required minLength={8} /></label>
+            <label>Password<PasswordInput name="password" required minLength={8} autoComplete="new-password" /></label>
           </div>
           <div className="field-row">
             <label>Country

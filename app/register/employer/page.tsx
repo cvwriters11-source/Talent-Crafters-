@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Flash } from "@/components/Flash";
 import { PublicShell } from "@/components/SiteChrome";
+import { PasswordInput } from "@/components/PasswordInput";
 import { SubmitButton } from "@/components/SubmitButton";
 import { registerEmployerAction } from "@/lib/actions";
 import { COUNTRIES } from "@/lib/constants";
@@ -45,7 +46,7 @@ export default async function EmployerRegisterPage({ searchParams }: { searchPar
             <label>City<input name="city" /></label>
           </div>
           <label>Company description<textarea name="description" required minLength={20} /></label>
-          <label>Password<input name="password" type="password" required minLength={8} /></label>
+          <label>Password<PasswordInput name="password" required minLength={8} autoComplete="new-password" /></label>
           <label className="check-grid"><span><input type="checkbox" name="consent" value="yes" required /> I agree to the <Link href="/terms">terms</Link> and <Link href="/privacy">privacy notice</Link>.</span></label>
           <SubmitButton>Submit registration</SubmitButton>
         </form>

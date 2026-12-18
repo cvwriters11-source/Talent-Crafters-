@@ -236,6 +236,15 @@ input, select, textarea {
   width: 100%; border: 1px solid var(--line); background: #03181f; color: white; padding: 0.7rem 0.75rem; border-radius: 0;
 }
 input:focus, select:focus, textarea:focus { outline: 1px solid var(--gold); border-color: var(--gold); }
+.password-field { position: relative; display: block; }
+.password-field input { padding-right: 5.2rem; }
+.password-toggle {
+  position: absolute; top: 50%; right: 0.4rem; transform: translateY(-50%);
+  display: inline-flex; align-items: center; gap: 0.3rem; padding: 0.35rem 0.55rem;
+  background: transparent; border: 0; border-radius: 6px; color: var(--gold-2); font-size: 0.8rem; font-weight: 600; cursor: pointer;
+}
+.password-toggle:hover, .password-toggle:focus-visible { background: rgba(26, 167, 168, 0.14); outline: none; }
+.dash .password-toggle { color: #0f7f80; }
 textarea { min-height: 140px; resize: vertical; }
 .field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 0.8rem; }
 .notice { background: #0d3d38; border: 1px solid #1aa7a8; color: #e8f4f4; padding: 0.75rem 0.9rem; margin-bottom: 1rem; }

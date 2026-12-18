@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Flash } from "@/components/Flash";
 import { PublicShell } from "@/components/SiteChrome";
+import { PasswordInput } from "@/components/PasswordInput";
 import { SubmitButton } from "@/components/SubmitButton";
 import { loginAction } from "@/lib/actions";
 
@@ -20,7 +21,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
         <form action={loginAction} className="card" style={{ display: "grid", gap: "0.8rem" }}>
           <input type="hidden" name="next" value={next} />
           <label>Email or username<input name="email" type="text" required autoComplete="username" /></label>
-          <label>Password<input name="password" type="password" required autoComplete="current-password" /></label>
+          <label>Password<PasswordInput name="password" required autoComplete="current-password" /></label>
           <SubmitButton>Sign in</SubmitButton>
         </form>
         <p style={{ marginTop: "1rem" }}>New candidate? <Link href="/register/candidate">Register</Link></p>

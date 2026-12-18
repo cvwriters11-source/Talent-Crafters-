@@ -1,5 +1,6 @@
 import { Dash } from "@/components/Dash";
 import { Flash } from "@/components/Flash";
+import { PasswordInput } from "@/components/PasswordInput";
 import { SubmitButton } from "@/components/SubmitButton";
 import { deleteOwnAccountAction, passwordAction } from "@/lib/actions";
 import { requireUser } from "@/lib/auth";
@@ -15,8 +16,8 @@ export default async function RecruiterSettings({ searchParams }: { searchParams
       <div className="grid-2">
         <form action={passwordAction} className="card" style={{ display: "grid", gap: "0.7rem" }}>
           <h3>Password</h3>
-          <label>Current password<input type="password" name="current" required /></label>
-          <label>New password<input type="password" name="password" required /></label>
+          <label>Current password<PasswordInput name="current" required autoComplete="current-password" /></label>
+          <label>New password<PasswordInput name="password" required autoComplete="new-password" /></label>
           <SubmitButton>Update password</SubmitButton>
         </form>
         <form action={deleteOwnAccountAction} className="card" style={{ display: "grid", gap: "0.7rem" }}>
