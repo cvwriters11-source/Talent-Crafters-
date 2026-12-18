@@ -5,16 +5,30 @@ export const USER_AGENT =
 
 export const HIRING_COUNTRIES = ["South Africa", "Botswana", "Zimbabwe", "Eswatini", "Lesotho"] as const;
 
-export const COUNTRIES = [
+export const AFRICAN_COUNTRIES = [
   "South Africa",
   "Botswana",
   "Zimbabwe",
   "Eswatini",
   "Lesotho",
+  "Namibia",
+  "Zambia",
+  "Mozambique",
+  "Malawi",
   "Nigeria",
   "Kenya",
   "Ghana",
+  "Uganda",
+  "Tanzania",
+  "Rwanda",
+  "Ethiopia",
+  "Mauritius",
   "Egypt",
+  "Morocco",
+] as const;
+
+export const COUNTRIES = [
+  ...AFRICAN_COUNTRIES,
   "United Kingdom",
   "Ireland",
   "Germany",
@@ -169,6 +183,9 @@ export const JOB_BOARD_HOSTS = [
   "adzuna.com",
   "adzuna.co.za",
   "adzuna.co.uk",
+  "myjobmag.co.za",
+  "myjobmag.co.ke",
+  "myjobmag.com",
   "facebook.com",
   "instagram.com",
   "twitter.com",

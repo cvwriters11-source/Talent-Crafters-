@@ -566,6 +566,8 @@ async function applyJobDecision(actorId: string, job: NonNullable<ReturnType<typ
     });
   }
   if (status === "published") {
+    const { applyRegisteredCandidates } = await import("./region");
+    await applyRegisteredCandidates(job.id);
     const matches = candidatesForField(job.industry || "", job.category || "", job.id);
     for (const candidate of matches) {
       await notify({

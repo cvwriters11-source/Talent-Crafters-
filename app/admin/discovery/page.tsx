@@ -4,7 +4,7 @@ import { Flash } from "@/components/Flash";
 import { SubmitButton } from "@/components/SubmitButton";
 import { discoveryControlAction, moderateJobAction } from "@/lib/actions";
 import { requireUser } from "@/lib/auth";
-import { COUNTRIES, STATUS_LABELS } from "@/lib/constants";
+import { AFRICAN_COUNTRIES, COUNTRIES, STATUS_LABELS } from "@/lib/constants";
 import { discoverySettings, discoveryStats, listCategories, listIndustries, listRuns, searchJobs } from "@/lib/repo";
 
 export const dynamic = "force-dynamic";
@@ -49,10 +49,12 @@ export default async function DiscoveryPage({ searchParams }: { searchParams: Pr
         <label>Repeat every (minutes, 15–1440)<input name="interval" type="number" min={15} max={1440} defaultValue={settings.intervalMinutes} /></label>
         <div>
           <p>Countries</p>
+          <p className="muted">Discovery only searches Africa. Leave every country unticked to search all of them.</p>
           <div className="check-grid">
-            {COUNTRIES.map((country) => (
+            {AFRICAN_COUNTRIES.map((country) => (
               <label key={country}><input type="checkbox" name="countries" value={country} defaultChecked={settings.countries.includes(country)} />{country}</label>
             ))}
+            <label><input type="checkbox" name="countries" value="Remote" defaultChecked={settings.countries.includes("Remote")} />Remote (open to Africa)</label>
           </div>
         </div>
         <div>

@@ -1,4 +1,4 @@
-import { ADZUNA_COUNTRY_CODES, HIRING_COUNTRIES, USER_AGENT } from "./constants";
+import { ADZUNA_COUNTRY_CODES, AFRICAN_COUNTRIES, HIRING_COUNTRIES, USER_AGENT } from "./constants";
 import {
   classifyEmail,
   domainsMatch,
@@ -48,6 +48,7 @@ export type RawVacancy = {
   salaryText: string;
   employment: string;
   category: string;
+  industryHint?: string;
   level: string;
   deadline?: string;
 };
@@ -94,34 +95,81 @@ async function fromRemotive(query: string): Promise<RawVacancy[]> {
   });
 }
 
-async function fromArbeitnow(query: string): Promise<RawVacancy[]> {
-  const payload = asRecord(await fetchJson("https://www.arbeitnow.com/api/job-board-api"));
-  const jobs = Array.isArray(payload.data) ? payload.data : [];
+const MYJOBMAG_FEEDS: Record<string, string> = {
+  "South Africa": "https://www.myjobmag.co.za/jobsxml.xml",
+  Kenya: "https://www.myjobmag.co.ke/jobsxml.xml",
+  Nigeria: "https://www.myjobmag.com/jobsxml.xml",
+};
+
+const MYJOBMAG_INDUSTRIES: Record<string, string> = {
+  "Healthcare / Medical": "Healthcare",
+  Pharmaceuticals: "Healthcare",
+  "Banking / Financial Services": "Finance & Accounting",
+  Insurance: "Finance & Accounting",
+  "ICT / Telecommunication": "Information Technology",
+  "Internet / E-commerce": "Information Technology",
+  "Education / Teaching": "Education",
+  "Engineering / Technical": "Engineering",
+  "Hotels & Restaurants": "Hospitality",
+  "Food Services": "Hospitality",
+  "Travel and Tourism": "Hospitality",
+  "Merchandising, Retail & eCommerce": "Sales & Marketing",
+  "Online Sales / Marketing": "Sales & Marketing",
+  "Logistics and Transportation": "Logistics & Supply Chain",
+  "Aviation / Airline": "Logistics & Supply Chain",
+  "Oil and Gas": "Mining & Energy",
+  "Power / Energy": "Mining & Energy",
+  Mining: "Mining & Energy",
+  "Building / Construction": "Construction",
+  "Law / Legal": "Legal",
+};
+
+function fixDoubleEncoding(value: string) {
+  if (!/[\u0080-\u009f]|Ã|â/.test(value) || /[^\u0000-\u00ff]/.test(value)) return value;
+  const repaired = Buffer.from(value, "latin1").toString("utf8");
+  return repaired.includes("\ufffd") ? value : repaired;
+}
+
+function rssField(item: string, tag: string) {
+  const match = item.match(new RegExp(`<${tag}>(?:<!\\[CDATA\\[)?([\\s\\S]*?)(?:\\]\\]>)?</${tag}>`));
+  return match ? fixDoubleEncoding(match[1].trim()) : "";
+}
+
+async function fromMyJobMag(query: string, country: string): Promise<RawVacancy[]> {
+  const response = await fetch(MYJOBMAG_FEEDS[country], {
+    headers: { Accept: "application/rss+xml, application/xml", "User-Agent": USER_AGENT },
+    signal: AbortSignal.timeout(12000),
+  });
+  if (!response.ok) throw new Error(`${response.status} from MyJobMag ${country}`);
+  // The feeds declare iso-8859-1 but the body is UTF-8 in practice.
+  const xml = new TextDecoder("utf-8").decode(await response.arrayBuffer());
   const needle = query.toLowerCase();
-  return jobs
-    .filter((item) => {
-      const job = asRecord(item);
-      if (!needle) return true;
-      return `${text(job.title)} ${text(job.company_name)} ${text(job.description)}`.toLowerCase().includes(needle);
-    })
-    .slice(0, 30)
-    .map((item) => {
-      const job = asRecord(item);
-      const tags = Array.isArray(job.tags) ? job.tags.map(text).join(", ") : "";
-      const types = Array.isArray(job.job_types) ? job.job_types.map(text).join(", ") : "";
+  return [...xml.matchAll(/<item>([\s\S]*?)<\/item>/g)]
+    .map((match): RawVacancy | null => {
+      const item = match[1];
+      const heading = rssField(item, "title");
+      const split = heading.match(/^(.*)\s+at\s+(.+)$/i);
+      if (!split) return null;
+      const generic = /^(?:latest |current |top |new |recent )?(?:job )?(?:vacancies|jobs|vacant positions|openings|job openings|open roles|positions|opportunities)$/i.test(split[1].trim());
+      const industry = rssField(item, "industry");
+      const description = rssField(item, "description");
+      if (needle && !`${heading} ${industry} ${description}`.toLowerCase().includes(needle)) return null;
       return {
-        sourceName: "Arbeitnow",
-        company: text(job.company_name),
-        title: text(job.title),
-        descriptionHtml: text(job.description),
-        location: text(job.location) || (job.remote ? "Remote" : ""),
-        url: text(job.url),
+        sourceName: `MyJobMag ${country}`,
+        company: split[2].trim(),
+        title: generic ? heading : split[1].trim(),
+        descriptionHtml: description,
+        location: country,
+        url: rssField(item, "link"),
         salaryText: "",
-        employment: types,
-        category: tags,
+        employment: "",
+        category: "",
+        industryHint: MYJOBMAG_INDUSTRIES[industry] ?? "",
         level: "",
       };
-    });
+    })
+    .filter((item): item is RawVacancy => Boolean(item))
+    .slice(0, 60);
 }
 
 async function fromJobicy(query: string): Promise<RawVacancy[]> {
@@ -189,7 +237,7 @@ async function fromAdzuna(query: string, countries: string[]): Promise<RawVacanc
   const appId = process.env.ADZUNA_APP_ID;
   const appKey = process.env.ADZUNA_APP_KEY;
   if (!appId || !appKey) return [];
-  const codes = (countries.length ? countries : ["South Africa", "United Kingdom"])
+  const codes = countries
     .map((country) => ADZUNA_COUNTRY_CODES[country])
     .filter(Boolean)
     .slice(0, 2);
@@ -226,13 +274,23 @@ async function fromAdzuna(query: string, countries: string[]): Promise<RawVacanc
   return collected;
 }
 
-function matchesFilters(vacancy: { country: string; industry: string; category: string; location: string }, filters: { countries: string[]; industries: string[]; categories: string[] }) {
-  if (filters.countries.length && vacancy.country && !filters.countries.includes(vacancy.country)) return false;
-  if (filters.countries.length && !vacancy.country) {
-    const hay = vacancy.location.toLowerCase();
-    const ok = filters.countries.some((country) => hay.includes(country.toLowerCase()));
-    if (!ok) return false;
-  }
+function discoveryCountries(chosen: string[]) {
+  const african = chosen.filter((country) => (AFRICAN_COUNTRIES as readonly string[]).includes(country));
+  return {
+    countries: african.length ? african : [...AFRICAN_COUNTRIES],
+    remote: chosen.length === 0 || chosen.includes("Remote"),
+  };
+}
+
+function openToAfrica(location: string) {
+  const hay = location.toLowerCase();
+  return hay.includes("africa") || AFRICAN_COUNTRIES.some((country) => hay.includes(country.toLowerCase()));
+}
+
+function matchesFilters(vacancy: { country: string; industry: string; category: string; location: string }, filters: { countries: string[]; remote: boolean; industries: string[]; categories: string[] }) {
+  const local = Boolean(vacancy.country) && filters.countries.includes(vacancy.country);
+  const remote = filters.remote && /\bremote\b|\bworldwide\b|\banywhere\b/i.test(vacancy.location) && openToAfrica(vacancy.location);
+  if (!local && !remote) return false;
   if (filters.industries.length && !filters.industries.includes(vacancy.industry)) return false;
   if (filters.categories.length && vacancy.category && !filters.categories.some((category) => vacancy.category.toLowerCase().includes(category.toLowerCase()))) {
     return false;
@@ -306,7 +364,7 @@ export async function runDiscovery(options: {
   const settings = discoverySettings();
   const query = (options.query ?? settings.defaultQuery ?? "").trim();
   const filters = {
-    countries: options.countries ?? settings.countries,
+    ...discoveryCountries(options.countries ?? settings.countries),
     industries: options.industries ?? settings.industries,
     categories: options.categories ?? settings.categories,
   };
@@ -319,13 +377,19 @@ export async function runDiscovery(options: {
   try {
     const industries = listIndustries().map((item) => item.name);
     const categories = listCategories().map((item) => item.name);
-    const sources = [
-      ["Remotive", () => fromRemotive(query)],
-      ["Arbeitnow", () => fromArbeitnow(query)],
-      ["Jobicy", () => fromJobicy(query)],
-      ["Himalayas", () => fromHimalayas(query)],
+    const sources: [string, () => Promise<RawVacancy[]>][] = [
+      ...filters.countries
+        .filter((country) => MYJOBMAG_FEEDS[country])
+        .map((country): [string, () => Promise<RawVacancy[]>] => [`MyJobMag ${country}`, () => fromMyJobMag(query, country)]),
       ["Adzuna", () => fromAdzuna(query, filters.countries)],
-    ] as const;
+      ...(filters.remote
+        ? ([
+            ["Remotive", () => fromRemotive(query)],
+            ["Jobicy", () => fromJobicy(query)],
+            ["Himalayas", () => fromHimalayas(query)],
+          ] as [string, () => Promise<RawVacancy[]>][])
+        : []),
+    ];
     const settled = await Promise.allSettled(sources.map(([, load]) => load()));
     const vacancies: RawVacancy[] = [];
     settled.forEach((result, index) => {
@@ -338,10 +402,11 @@ export async function runDiscovery(options: {
       if (!vacancy.company.trim() || !vacancy.title.trim() || !vacancy.url.trim()) continue;
       const description = htmlToText(vacancy.descriptionHtml || "");
       const combined = `${vacancy.title}\n${vacancy.location}\n${vacancy.category}\n${description}`;
-      const country = inferCountry(`${vacancy.location} ${description.slice(0, 400)}`);
-      const industry = inferIndustry(`${vacancy.category} ${vacancy.title} ${description.slice(0, 500)}`, industries);
+      const country = inferCountry(vacancy.location) || inferCountry(description.slice(0, 400));
+      const headline = inferIndustry(`${vacancy.industryHint ?? ""} ${vacancy.category} ${vacancy.title}`, industries);
+      const industry = headline !== "Other" ? headline : inferIndustry(description.slice(0, 500), industries);
       const category = categories.find((item) => `${vacancy.category} ${vacancy.title}`.toLowerCase().includes(item.toLowerCase())) || vacancy.category.slice(0, 80) || "Other";
-      if (!matchesFilters({ country, industry, category, location: vacancy.location }, { ...filters, countries: [...HIRING_COUNTRIES] })) continue;
+      if (!matchesFilters({ country, industry, category, location: vacancy.location }, filters)) continue;
       if (duplicateJob({ sourceUrl: vacancy.url, reference: extractReference(description), companyName: vacancy.company, title: vacancy.title, country })) {
         duplicates += 1;
         continue;
@@ -383,11 +448,11 @@ export async function runDiscovery(options: {
       const requirements = sectionAfter(description, ["requirements", "what you will need", "what you'll need", "your profile"]);
       const qualifications = sectionAfter(description, ["qualifications", "education"]);
       try {
-        const { proposeToCompany, applyRegisteredCandidates } = await import("./region");
+        const { proposeToCompany } = await import("./region");
         if (company.country && HIRING_COUNTRIES.includes(company.country as (typeof HIRING_COUNTRIES)[number])) {
           await proposeToCompany(company.id, vacancy.title);
         }
-        const jobId = createJob({
+        createJob({
           company_id: company.id,
           posted_by: null,
           title: vacancy.title.slice(0, 180),
@@ -413,7 +478,6 @@ export async function runDiscovery(options: {
           source_name: vacancy.sourceName,
           status: "pending",
         });
-        await applyRegisteredCandidates(jobId);
         created += 1;
       } catch {
         duplicates += 1;

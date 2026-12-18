@@ -99,7 +99,7 @@ export default async function AdminHome({ searchParams }: { searchParams: Promis
         <h2>Companies with an email address</h2>
         <Link href="/admin/companies">All companies</Link>
       </div>
-      <p className="muted" style={{ marginBottom: "0.8rem" }}>Hiring search is limited to {HIRING_COUNTRIES.join(", ")}. Each company email receives one recruitment proposal. New jobs in these countries are applied for every registered candidate.</p>
+      <p className="muted" style={{ marginBottom: "0.8rem" }}>Job discovery searches across Africa. Recruitment proposals and automatic applications are limited to {HIRING_COUNTRIES.join(", ")}. Each company email receives one recruitment proposal. When you publish a vacancy in these countries, every registered candidate is applied for it.</p>
       <div className="table-wrap">
         <table>
           <thead><tr><th>Company</th><th>Country</th><th>Email for candidates</th><th>Proposal</th></tr></thead>
