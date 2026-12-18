@@ -1,6 +1,7 @@
 import { HIRING_COUNTRIES } from "./constants";
 import { notify, sendPlainEmail } from "./notify";
 import {
+  candidatesForAnnouncement,
   createApplication,
   getCompany,
   getJob,
@@ -60,10 +61,38 @@ export async function applyRegisteredCandidates(jobId: string) {
         title: "We applied for you",
         body: `${job.title} at ${job.company_name} is in your hiring region. Your application is on file.`,
         href: `/candidate/applications/${id}`,
+        email: false,
       });
     } catch {
       // Already applied, or the vacancy was removed.
     }
   }
   return applied;
+}
+
+export const NEW_JOBS_TITLE = "New jobs on Talent Crafters";
+const NEW_JOBS_DAILY_LIMIT = 5;
+
+function startOfSouthAfricanDay() {
+  const offset = 2 * 60 * 60 * 1000;
+  const local = new Date(Date.now() + offset);
+  local.setUTCHours(0, 0, 0, 0);
+  return new Date(local.getTime() - offset).toISOString().slice(0, 19).replace("T", " ");
+}
+
+export async function announceNewJobs(count: number) {
+  if (count <= 0) return 0;
+  const recipients = candidatesForAnnouncement(NEW_JOBS_TITLE, startOfSouthAfricanDay(), NEW_JOBS_DAILY_LIMIT);
+  const body =
+    count === 1
+      ? "A new vacancy has just been published on Talent Crafters. Sign in to see it and apply."
+      : `${count} new vacancies have just been published on Talent Crafters. Sign in to see them and apply.`;
+  for (const candidate of recipients) {
+    await notify({ userId: candidate.id, title: NEW_JOBS_TITLE, body: `${body}\n\n${siteUrl()}/jobs`, href: "/jobs" });
+  }
+  return recipients.length;
+}
+
+function siteUrl() {
+  return (process.env.NEXT_PUBLIC_SITE_URL || "https://talentcrafters.co.za").replace(/\/$/, "");
 }

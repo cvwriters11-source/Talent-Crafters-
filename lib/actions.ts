@@ -531,6 +531,10 @@ export async function moderateJobAction(formData: FormData) {
   const status = jobDecisions[decision];
   if (!status) redirect(`/admin/jobs/${job.id}`);
   await applyJobDecision(actor.id, job, status, multiline(formData.get("reason"), 500));
+  if (status === "published" && job.status !== "published") {
+    const { announceNewJobs } = await import("./region");
+    await announceNewJobs(1);
+  }
   revalidatePath("/jobs");
   redirect(returnTo ? withNotice(returnTo, `${status}-1`) : `/admin/jobs/${job.id}?notice=saved`);
 }
@@ -549,6 +553,10 @@ export async function bulkModerateJobsAction(formData: FormData) {
     if (!job || job.status === status) continue;
     await applyJobDecision(actor.id, job, status, reason);
     changed += 1;
+  }
+  if (status === "published") {
+    const { announceNewJobs } = await import("./region");
+    await announceNewJobs(changed);
   }
   revalidatePath("/jobs");
   redirect(withNotice(returnTo, `${status}-${changed}`));
@@ -575,7 +583,7 @@ async function applyJobDecision(actorId: string, job: NonNullable<ReturnType<typ
         title: "New job in your field",
         body: `${job.title} at ${job.company_name} matches the field you chose. Open it to apply.`,
         href: `/jobs/${job.id}`,
-        email: candidate.email_opt_in === 1,
+        email: false,
       });
     }
   }

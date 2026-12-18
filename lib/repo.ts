@@ -1048,6 +1048,16 @@ export function saveOutreach(companyId: string, email: string, status: string) {
   );
 }
 
+export function candidatesForAnnouncement(title: string, since: string, limit: number) {
+  return all<{ id: string }>(
+    `SELECT u.id
+     FROM users u JOIN candidate_profiles cp ON cp.user_id = u.id
+     WHERE u.role = 'candidate' AND u.status IN ('active', 'pending') AND cp.email_opt_in = 1
+       AND (SELECT COUNT(*) FROM notifications n WHERE n.user_id = u.id AND n.title = ? AND n.created_at >= ?) < ?`,
+    [title, since, limit],
+  );
+}
+
 export function registeredCandidates() {
   return all<{ id: string; full_name: string; cv_path: string | null; cv_original_name: string | null }>(
     `SELECT u.id, cp.full_name, cp.cv_path, cp.cv_original_name
