@@ -27,6 +27,7 @@ export async function SiteHeader() {
       </div>
       <nav className="nav">
         <Link href="/jobs">Jobs</Link>
+        <Link href="/interview-coaching">Interview coaching</Link>
         <Link href="/about">About</Link>
         <Link href="/contact">Contact</Link>
         <Link href="/register/employer">Employers</Link>
@@ -76,6 +77,7 @@ export function SiteFooter() {
         <div>
           <h3>Explore</h3>
           <p><Link href="/jobs">Open vacancies</Link></p>
+          <p><Link href="/interview-coaching">Interview coaching</Link></p>
           <p><Link href="/about">About the practice</Link></p>
           <p><Link href="/privacy">Privacy</Link></p>
           <p><Link href="/terms">Terms</Link></p>

@@ -3,6 +3,7 @@
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { clearSession, createSession, homeForRole, requireUser } from "./auth";
+import { COACHING_LEVELS, isCoachingLevel, pickQuestions, reviewAnswer, sessionQuestions } from "./coaching";
 import { hashPassword, verifyPassword } from "./db";
 import { removeCv, storeCv } from "./files";
 import { runDiscovery } from "./discovery";
@@ -14,7 +15,9 @@ import {
   adminIds,
   audit,
   candidatesForField,
+  completeCoachingSession,
   createApplication,
+  createCoachingSession,
   createCompany,
   createInterview,
   createJob,
@@ -27,6 +30,7 @@ import {
   getApplication,
   getCandidate,
   getCompany,
+  getCoachingSession,
   getCompanyByOwner,
   getJob,
   getUserByEmail,
@@ -801,6 +805,52 @@ export async function contactAction(formData: FormData) {
     await notify({ userId: admin.id, title: `Contact: ${subject}`, body: `${name} (${email}) wrote: ${message.slice(0, 240)}`, href: "/admin/messages" });
   }
   redirect("/contact?notice=sent");
+}
+
+export async function startCoachingAction(formData: FormData) {
+  if (clean(formData.get("company_site"))) redirect("/interview-coaching");
+  const level = clean(formData.get("level"), 10);
+  const firstName = clean(formData.get("firstName"), 80);
+  const surname = clean(formData.get("surname"), 80);
+  const phone = clean(formData.get("phone"), 30);
+  const email = clean(formData.get("email"), 160).toLowerCase();
+  const location = clean(formData.get("location"), 120);
+  const position = clean(formData.get("position"), 80).replace(/^(an?|the)\s+/i, "").replace(/\s+(position|role|job)$/i, "");
+  if (
+    !isCoachingLevel(level) ||
+    !firstName ||
+    !surname ||
+    position.length < 2 ||
+    !validEmail(email) ||
+    phone.replace(/\D/g, "").length < 9 ||
+    location.length < 2 ||
+    formData.get("consent") !== "yes"
+  ) {
+    redirect(`/interview-coaching?error=invalid&level=${isCoachingLevel(level) ? level : ""}`);
+  }
+  const id = createCoachingSession({ level, firstName, surname, phone, email, location, position, questions: pickQuestions(level) });
+  redirect(`/interview-coaching/${id}`);
+}
+
+export async function finishCoachingAction(sessionId: string, answers: string[]) {
+  const session = getCoachingSession(String(sessionId).slice(0, 80));
+  if (!session || session.completed_at || !isCoachingLevel(session.level)) redirect("/interview-coaching");
+  const questions = sessionQuestions(session.level, session.questions);
+  const count = questions.length;
+  const cleaned = Array.from({ length: count }, (_, index) => String(answers?.[index] ?? "").replace(/\r/g, "").trim().slice(0, 4000));
+  const total = cleaned.reduce((sum, answer, index) => sum + reviewAnswer(answer, questions[index]).score, 0);
+  const score = Math.round((total / (count * 5)) * 100);
+  completeCoachingSession(session.id, cleaned, score);
+  for (const admin of adminIds()) {
+    await notify({
+      userId: admin.id,
+      title: "Interview coaching completed",
+      body: `${session.first_name} ${session.surname} (${COACHING_LEVELS[session.level].label}, ${session.location}) finished a practice interview and scored ${score}%. Phone ${session.phone}, email ${session.email}.`,
+      href: "/admin/coaching",
+      email: false,
+    });
+  }
+  redirect(`/interview-coaching/${session.id}`);
 }
 
 export async function markReadAction() {

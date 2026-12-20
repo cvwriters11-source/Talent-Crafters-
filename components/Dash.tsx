@@ -65,6 +65,7 @@ const sections: Record<string, NavSection[]> = {
         { href: "/admin/jobs", label: "All vacancies", icon: "jobs" },
         { href: "/admin/applications", label: "Applications", icon: "applications" },
         { href: "/admin/candidates", label: "Candidates", icon: "candidates" },
+        { href: "/admin/coaching", label: "Interview coaching", icon: "interviews" },
         { href: "/admin/recruiters", label: "Recruiters", icon: "recruiters" },
         { href: "/admin/companies", label: "Companies", icon: "companies" },
       ],

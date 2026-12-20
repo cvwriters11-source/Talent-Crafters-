@@ -394,6 +394,23 @@ export function getDb() {
       created_at TEXT NOT NULL,
       read_at TEXT
     );
+
+    CREATE TABLE IF NOT EXISTS coaching_sessions (
+      id TEXT PRIMARY KEY,
+      level TEXT NOT NULL CHECK (level IN ('junior','mid','senior')),
+      first_name TEXT NOT NULL,
+      surname TEXT NOT NULL,
+      phone TEXT NOT NULL,
+      email TEXT NOT NULL,
+      location TEXT NOT NULL,
+      position TEXT,
+      questions TEXT,
+      answers TEXT,
+      score INTEGER,
+      created_at TEXT NOT NULL,
+      completed_at TEXT
+    );
+    CREATE INDEX IF NOT EXISTS coaching_sessions_created_idx ON coaching_sessions(created_at);
   `);
 
   const columns = db.prepare("PRAGMA table_info(candidate_profiles)").all() as { name: string }[];
@@ -409,6 +426,14 @@ export function getDb() {
         surname = trim(substr(full_name, instr(full_name || ' ', ' ') + 1))
     WHERE first_name IS NULL OR surname IS NULL
   `);
+
+  const coachingColumns = db.prepare("PRAGMA table_info(coaching_sessions)").all() as { name: string }[];
+  if (!coachingColumns.some((column) => column.name === "questions")) {
+    db.exec("ALTER TABLE coaching_sessions ADD COLUMN questions TEXT");
+  }
+  if (!coachingColumns.some((column) => column.name === "position")) {
+    db.exec("ALTER TABLE coaching_sessions ADD COLUMN position TEXT");
+  }
 
   let fts = false;
   try {

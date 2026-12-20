@@ -899,6 +899,57 @@ export function listContacts() {
   );
 }
 
+export type CoachingSession = {
+  id: string;
+  level: string;
+  first_name: string;
+  surname: string;
+  phone: string;
+  email: string;
+  location: string;
+  position: string | null;
+  questions: string | null;
+  answers: string | null;
+  score: number | null;
+  created_at: string;
+  completed_at: string | null;
+};
+
+export function createCoachingSession(input: {
+  level: string;
+  firstName: string;
+  surname: string;
+  phone: string;
+  email: string;
+  location: string;
+  position: string;
+  questions: number[];
+}) {
+  const id = crypto.randomUUID();
+  exec(
+    "INSERT INTO coaching_sessions (id, level, first_name, surname, phone, email, location, position, questions, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+    [id, input.level, input.firstName, input.surname, input.phone, input.email, input.location, input.position, JSON.stringify(input.questions), timestamp()],
+  );
+  return id;
+}
+
+export function getCoachingSession(id: string) {
+  return one<CoachingSession>("SELECT * FROM coaching_sessions WHERE id = ?", [id]);
+}
+
+export function completeCoachingSession(id: string, answers: string[], score: number) {
+  exec("UPDATE coaching_sessions SET answers = ?, score = ?, completed_at = ? WHERE id = ? AND completed_at IS NULL", [
+    JSON.stringify(answers),
+    score,
+    timestamp(),
+    id,
+  ]);
+}
+
+export function listCoachingSessions() {
+  return all<CoachingSession>("SELECT * FROM coaching_sessions ORDER BY created_at DESC LIMIT 200");
+}
+
 export function saveTestimonial(input: { id?: string; name: string; role: string; quote: string; active: number }) {
   if (input.id) {
     exec("UPDATE testimonials SET name = ?, role = ?, quote = ?, active = ? WHERE id = ?", [input.name, input.role, input.quote, input.active, input.id]);
