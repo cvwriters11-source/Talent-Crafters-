@@ -5,9 +5,21 @@ import { SubmitButton } from "@/components/SubmitButton";
 import { discoveryControlAction, moderateJobAction } from "@/lib/actions";
 import { requireUser } from "@/lib/auth";
 import { AFRICAN_COUNTRIES, COUNTRIES, STATUS_LABELS } from "@/lib/constants";
-import { discoverySettings, discoveryStats, listCategories, listIndustries, listRuns, searchJobs } from "@/lib/repo";
+import { discoverySettings, discoveryStats, listCategories, listIndustries, listRuns, runningDiscovery, searchJobs } from "@/lib/repo";
 
 export const dynamic = "force-dynamic";
+
+function scheduleNote(running: boolean, intervalMinutes: number, lastScheduledAt: string | null) {
+  if (!running) return "Automatic search is paused. New vacancies are not collected until it is started again.";
+  const interval = Math.max(15, intervalMinutes || 60);
+  if (!lastScheduledAt) return `Automatic search is on. The next search is due now, then every ${interval} minutes. New vacancies wait in Approvals.`;
+  const due = Date.parse(lastScheduledAt) + interval * 60_000;
+  if (!Number.isFinite(due) || Date.now() >= due) {
+    return `Automatic search is on. A search is due now, then every ${interval} minutes. New vacancies wait in Approvals.`;
+  }
+  const when = new Date(due).toLocaleString("en-ZA", { timeZone: "Africa/Johannesburg" });
+  return `Automatic search is on. Next search around ${when}. New vacancies wait in Approvals until an administrator publishes them.`;
+}
 
 export default async function DiscoveryPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const user = await requireUser(["admin", "super_admin"]);
@@ -17,6 +29,7 @@ export default async function DiscoveryPage({ searchParams }: { searchParams: Pr
   const industries = listIndustries();
   const categories = listCategories();
   const runs = listRuns();
+  const activeRun = runningDiscovery();
   const queue = searchJobs({
     q: query.q,
     status: query.status || "pending",
@@ -44,9 +57,15 @@ export default async function DiscoveryPage({ searchParams }: { searchParams: Pr
       </div>
       <form action={discoveryControlAction} className="card" style={{ marginTop: "1rem", display: "grid", gap: "0.8rem" }}>
         <h3>Discovery controls</h3>
-        <p className="muted">Scheduled search is {settings.running ? "running" : "paused"}. Sources are public job APIs. Company websites are opened only when robots.txt allows, and only a few per run.</p>
+        <p className="muted">{scheduleNote(settings.running, settings.intervalMinutes, settings.lastScheduledAt)}</p>
+        {activeRun ? <p className="notice">A search started at {activeRun.started_at} is still running. New vacancies will appear in Approvals when it finishes.</p> : null}
+        <p className="muted">
+          Sources include MyJobMag, Careers24 IT jobs, and public job APIs. Company websites are opened only when robots.txt allows, and only a few per run.
+          {" "}<Link href="/admin/approvals">Open the approval queue</Link>
+          {stats.pending ? ` (${stats.pending} waiting)` : ""}.
+        </p>
         <label>Keyword for this search<input name="query" defaultValue={settings.defaultQuery} placeholder="Optional, for example nursing or finance" /></label>
-        <label>Repeat every (minutes, 15–1440)<input name="interval" type="number" min={15} max={1440} defaultValue={settings.intervalMinutes} /></label>
+        <label>Repeat every (minutes, 15–1440)<input name="interval" type="number" min={15} max={1440} defaultValue={settings.intervalMinutes || 60} /></label>
         <div>
           <p>Countries</p>
           <p className="muted">Discovery only searches Africa. Leave every country unticked to search all of them.</p>
@@ -81,7 +100,7 @@ export default async function DiscoveryPage({ searchParams }: { searchParams: Pr
         </div>
         <input type="hidden" name="action" value="start" />
       </form>
-      <p className="muted" style={{ marginTop: "0.5rem" }}>The primary button starts scheduled discovery and runs a search now. Pause stops future runs. Manual search works while paused.</p>
+      <p className="muted" style={{ marginTop: "0.5rem" }}>The primary button starts the hourly search and runs one now. New vacancies wait in Approvals until an administrator publishes them. Pause stops future runs. Manual search works while paused.</p>
       <form className="filters" action="/admin/discovery" style={{ marginTop: "1rem" }}>
         <label>Search queue<input name="q" defaultValue={query.q || ""} /></label>
         <label>Status

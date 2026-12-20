@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Dash } from "@/components/Dash";
+import { JobDates } from "@/components/JobDates";
 import { SubmitButton } from "@/components/SubmitButton";
 import { saveJobAction } from "@/lib/actions";
 import { requireUser } from "@/lib/auth";
@@ -17,6 +18,7 @@ export default async function SavedPage() {
           <article key={job.id} className="card">
             <Link href={`/jobs/${job.id}`}><h3>{job.title}</h3></Link>
             <p className="muted">{job.company_name}</p>
+            <JobDates job={job} />
             <form action={saveJobAction}>
               <input type="hidden" name="jobId" value={job.id} />
               <SubmitButton className="btn small ghost">Remove</SubmitButton>

@@ -16,12 +16,12 @@ export default async function CandidatesAdmin({ searchParams }: { searchParams: 
       <Flash notice={query.notice} />
       <div className="table-wrap">
         <table>
-          <thead><tr><th>Name</th><th>Email</th><th>Field</th><th>Status</th><th></th></tr></thead>
+          <thead><tr><th>Name</th><th>Phone or email</th><th>Field</th><th>Status</th><th></th></tr></thead>
           <tbody>
             {people.map((person) => (
               <tr key={person.id}>
                 <td>{person.full_name}</td>
-                <td>{person.email}</td>
+                <td>{person.phone || person.email}</td>
                 <td>{person.career_field}</td>
                 <td><span className={`pill ${person.status}`}>{STATUS_LABELS[person.status]}</span></td>
                 <td>

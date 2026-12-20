@@ -1,8 +1,9 @@
 import { Logo } from "@/components/Logo";
+import { telHref, whatsappDigits } from "@/lib/phone";
 
 export function OfficeAdvert({ phone, whatsapp }: { phone: string; whatsapp: string }) {
-  const tel = phone.replace(/[^\d+]/g, "");
-  const wa = whatsapp.replace(/[^\d]/g, "");
+  const tel = telHref(phone);
+  const wa = whatsappDigits(whatsapp);
   return (
     <aside className="office-advert">
       <div className="office-advert-brand">

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { JobDates } from "@/components/JobDates";
 import { LogoRail } from "@/components/LogoRail";
 import { PublicShell } from "@/components/SiteChrome";
 import { COUNTRIES } from "@/lib/constants";
@@ -77,6 +78,7 @@ export default async function HomePage() {
                   <span className="pill">{job.employment_type}</span>
                 </div>
                 <p className="muted">{job.salary_text || "Salary not advertised"}</p>
+                <JobDates job={job} />
               </Link>
             ))}
           </div>

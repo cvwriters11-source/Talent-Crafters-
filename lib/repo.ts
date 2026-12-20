@@ -10,6 +10,7 @@ export type UserRow = {
   consent_at: string | null;
   created_at: string;
   updated_at: string;
+  google_sub?: string | null;
   display_name?: string;
 };
 
@@ -43,6 +44,7 @@ export type JobRow = {
   created_at: string;
   updated_at: string;
   published_at: string | null;
+  source_posted_at?: string | null;
   expired_at: string | null;
   company_name?: string;
   company_website?: string | null;
@@ -124,6 +126,7 @@ export type DiscoverySettings = {
   categories: string[];
   lastScheduledAt: string | null;
   defaultQuery: string;
+  hourlyReady?: boolean;
 };
 
 export function discoverySettings(): DiscoverySettings {
@@ -131,15 +134,16 @@ export function discoverySettings(): DiscoverySettings {
     const parsed = JSON.parse(getSetting("discovery_json", "{}")) as Partial<DiscoverySettings>;
     return {
       running: Boolean(parsed.running),
-      intervalMinutes: Number(parsed.intervalMinutes || 360),
+      intervalMinutes: Number(parsed.intervalMinutes || 60),
       countries: parsed.countries ?? [],
       industries: parsed.industries ?? [],
       categories: parsed.categories ?? [],
       lastScheduledAt: parsed.lastScheduledAt ?? null,
       defaultQuery: parsed.defaultQuery ?? "",
+      hourlyReady: Boolean(parsed.hourlyReady),
     };
   } catch {
-    return { running: false, intervalMinutes: 360, countries: [], industries: [], categories: [], lastScheduledAt: null, defaultQuery: "" };
+    return { running: true, intervalMinutes: 60, countries: [], industries: [], categories: [], lastScheduledAt: null, defaultQuery: "", hourlyReady: true };
   }
 }
 
@@ -173,6 +177,33 @@ export function listTestimonials(activeOnly = false) {
 
 export function getUserByEmail(email: string) {
   return one<UserRow>("SELECT * FROM users WHERE email = ?", [email.trim().toLowerCase()]);
+}
+
+export function getUserByGoogleSub(googleSub: string) {
+  return one<UserRow>("SELECT * FROM users WHERE google_sub = ?", [googleSub]);
+}
+
+export function setGoogleSub(userId: string, googleSub: string) {
+  exec("UPDATE users SET google_sub = ?, updated_at = ? WHERE id = ?", [googleSub, timestamp(), userId]);
+}
+
+export function getUserByPhone(phone: string) {
+  const key = phone.replace(/\D/g, "");
+  if (key.length < 9) return undefined;
+  const normal = key.startsWith("0") && key.length === 10 ? `27${key.slice(1)}` : key;
+  const profiles = all<{ user_id: string; phone: string }>("SELECT user_id, phone FROM candidate_profiles");
+  const match = profiles.find((profile) => {
+    const digits = profile.phone.replace(/\D/g, "");
+    const stored = digits.startsWith("0") && digits.length === 10 ? `27${digits.slice(1)}` : digits;
+    return stored === normal;
+  });
+  if (match) return getUserById(match.user_id);
+  return getUserByEmail(`phone.${normal}@phone.talentcrafters.local`);
+}
+
+export function phoneTaken(phone: string, exceptUserId?: string) {
+  const user = getUserByPhone(phone);
+  return Boolean(user && user.id !== exceptUserId);
 }
 
 export function getUserById(id: string) {
@@ -420,8 +451,8 @@ export function createJob(input: Omit<JobRow, "id" | "created_at" | "updated_at"
     `INSERT INTO jobs
       (id, company_id, posted_by, title, description, requirements, qualifications, experience, location, city, country,
        salary_text, salary_min, salary_max, currency, employment_type, experience_level, industry, category, deadline,
-       source_url, reference_code, origin, source_name, status, created_at, updated_at, published_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       source_url, reference_code, origin, source_name, status, created_at, updated_at, published_at, source_posted_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [
       id,
       input.company_id,
@@ -451,6 +482,7 @@ export function createJob(input: Omit<JobRow, "id" | "created_at" | "updated_at"
       stamp,
       stamp,
       input.status === "published" ? stamp : null,
+      input.source_posted_at ?? null,
     ],
   );
   indexJob(id);
@@ -1003,8 +1035,20 @@ export function listRuns() {
 export function markStaleRuns() {
   exec(
     `UPDATE discovery_runs SET status = 'failed', error = 'The run did not finish.', finished_at = ?
-     WHERE status = 'running' AND started_at < datetime('now', '-15 minutes')`,
+     WHERE status = 'running' AND started_at < datetime('now', '-12 minutes')`,
     [timestamp()],
+  );
+}
+
+export function runningDiscovery() {
+  return one<{ id: string; started_at: string }>("SELECT id, started_at FROM discovery_runs WHERE status = 'running' ORDER BY started_at DESC LIMIT 1");
+}
+
+export function failInterruptedRuns(before: string) {
+  exec(
+    `UPDATE discovery_runs SET status = 'failed', error = 'The site restarted before this run finished.', finished_at = ?
+     WHERE status = 'running' AND started_at < ?`,
+    [timestamp(), before],
   );
 }
 

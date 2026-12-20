@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Flash } from "@/components/Flash";
+import { JobDates } from "@/components/JobDates";
 import { PublicShell } from "@/components/SiteChrome";
 import { COUNTRIES, EMPLOYMENT_TYPES, EXPERIENCE_LEVELS, SALARY_BANDS, STATUS_LABELS } from "@/lib/constants";
 import { listCategories, listIndustries, searchJobs } from "@/lib/repo";
@@ -91,7 +92,8 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
                 <span className="pill">{job.employment_type}</span>
               </div>
               <p className="muted">{job.salary_text || "Salary not advertised"}</p>
-              <p className="muted">Closes {job.deadline || "on a date not advertised"} · {STATUS_LABELS[job.experience_level || ""] || job.experience_level}</p>
+              <JobDates job={job} />
+              <p className="muted">{STATUS_LABELS[job.experience_level || ""] || job.experience_level}</p>
             </Link>
           ))}
         </div>

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Dash } from "@/components/Dash";
+import { JobDates } from "@/components/JobDates";
 import { requireUser } from "@/lib/auth";
 import { getCandidate, searchJobs } from "@/lib/repo";
 
@@ -17,7 +18,8 @@ export default async function CandidateJobs() {
           <Link key={job.id} href={`/jobs/${job.id}`} className="card job-card">
             <p className="kicker">{job.company_name}</p>
             <h3>{job.title}</h3>
-            <p className="muted">{job.country || job.location} · Closes {job.deadline || "date not advertised"}</p>
+            <p className="muted">{job.country || job.location}</p>
+            <JobDates job={job} />
           </Link>
         ))}
       </div>

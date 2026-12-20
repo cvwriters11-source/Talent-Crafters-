@@ -5,10 +5,7 @@ import { finishCoachingAction } from "@/lib/actions";
 import {
   SAM_NUDGE,
   SAM_WARMUP,
-  samReplyKey,
-  samReplyText,
-  warmupKey,
-  warmupReplyText,
+  samTurnReply,
   type CoachingQuestion,
 } from "@/lib/coaching";
 
@@ -23,15 +20,17 @@ type Recognition = {
   onerror: ((event: { error: string }) => void) | null;
 };
 
-type Phase = "intro" | "asking" | "listening" | "typing" | "replying" | "closing";
+type Phase = "intro" | "asking" | "listening" | "typing" | "thinking" | "replying" | "closing";
 type ChatLine = { from: "sam" | "you"; text: string };
 
 /** Turn -1 is the warm-up chat before the first question. */
 const WARMUP = -1;
 
 // How long a pause ends an answer, and how long Sam waits when nothing is said.
-const PAUSE_ENDS_ANSWER_MS = 3500;
-const PENDING_WORDS_GRACE_MS = 6000;
+const PAUSE_ENDS_ANSWER_MS = 5200;
+const PENDING_WORDS_GRACE_MS = 7500;
+const THINK_BEFORE_REPLY_MS = 1800;
+const PAUSE_BEFORE_NEXT_MS = 900;
 const NUDGE_AFTER_MS = 15000;
 const GIVE_UP_AFTER_MS = 40000;
 const WARMUP_GIVE_UP_MS = 12000;
@@ -218,7 +217,7 @@ export function SamInterview({
         settle();
       };
       // Some browsers never fire onend, so stop waiting once the text should have finished.
-      const fallback = setTimeout(resolve, text.split(/\s+/).length * 450 + 2500);
+      const fallback = setTimeout(resolve, text.split(/\s+/).length * 580 + 2800);
       window.speechSynthesis.cancel();
       const parts = sentences(text);
       parts.forEach((part, index) => {
@@ -229,7 +228,7 @@ export function SamInterview({
         } else {
           utterance.lang = "en-ZA";
         }
-        utterance.rate = 0.95;
+        utterance.rate = 0.88;
         utterance.pitch = 0.9;
         if (index === parts.length - 1) {
           utterance.onend = () => resolve();
@@ -240,8 +239,7 @@ export function SamInterview({
     });
   }
 
-  async function speakWithCloud(query: string) {
-    const audio = new Audio(`/api/interview/voice?session=${encodeURIComponent(sessionId)}&${query}`);
+  async function playAudio(audio: HTMLAudioElement) {
     audioRef.current = audio;
     await new Promise<void>((resolve, reject) => {
       audio.onended = () => resolve();
@@ -249,6 +247,29 @@ export function SamInterview({
       audio.onerror = () => reject(new Error("audio failed"));
       audio.play().catch(reject);
     });
+  }
+
+  async function speakWithCloud(query: string) {
+    await playAudio(new Audio(`/api/interview/voice?session=${encodeURIComponent(sessionId)}&${query}`));
+  }
+
+  async function speakTurn(turn: number, answer: string) {
+    const response = await fetch("/api/interview/voice", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ session: sessionId, turn, answer }),
+    });
+    if (!response.ok) throw new Error("audio failed");
+    const url = URL.createObjectURL(await response.blob());
+    try {
+      await playAudio(new Audio(url));
+    } finally {
+      URL.revokeObjectURL(url);
+    }
+  }
+
+  function wait(ms: number) {
+    return new Promise<void>((resolve) => setTimeout(resolve, ms));
   }
 
   /** Sam says a line. Resolves false when the conversation moved on while he was talking. */
@@ -395,7 +416,7 @@ export function SamInterview({
     }, 500);
   }
 
-  /** The candidate has finished: Sam reacts to the answer, then moves on. */
+  /** The candidate has finished: Sam listens, answers what they said, gives a tip, then moves on. */
   async function respond(turn: number) {
     const run = ++runRef.current;
     const leftover = interimRef.current.trim();
@@ -407,20 +428,45 @@ export function SamInterview({
     }
     const answer = turnAnswer(turn).trim();
     if (answer) setChat((lines) => [...lines, { from: "you", text: answer }]);
+    setPhase("thinking");
+    await wait(THINK_BEFORE_REPLY_MS);
+    if (runRef.current !== run) return;
     setPhase("replying");
 
-    if (turn === WARMUP) {
-      if (answer) {
-        const key = warmupKey(answer);
-        if (!(await say(warmupReplyText(key), `warmup=${key}`, run))) return;
+    const question = turn === WARMUP ? null : questions[turn];
+    const reply = samTurnReply(answer, firstName, question, position, turn === WARMUP);
+    setChat((lines) => [...lines, { from: "sam", text: reply.text }]);
+    setSpeaking(true);
+    try {
+      if (cloudRef.current) {
+        try {
+          await speakTurn(turn, answer);
+        } catch {
+          cloudRef.current = false;
+          if (runRef.current === run) await speakWithBrowser(reply.text);
+        }
+      } else {
+        await speakWithBrowser(reply.text);
       }
+    } finally {
+      if (runRef.current === run) setSpeaking(false);
+    }
+    if (runRef.current !== run) return;
+
+    if (reply.listenAgain) {
+      setTurnAnswer(turn, "");
+      awaitAnswer(turn, run);
+      return;
+    }
+    if (turn === WARMUP) {
+      await wait(PAUSE_BEFORE_NEXT_MS);
+      if (runRef.current !== run) return;
       await ask(0, run);
       return;
     }
-
-    const key = samReplyKey(answer, questions[turn]);
-    if (!(await say(samReplyText(key, firstName, turn, position), `reply=${key}&v=${turn}`, run))) return;
     if (turn + 1 < questionCount) {
+      await wait(PAUSE_BEFORE_NEXT_MS);
+      if (runRef.current !== run) return;
       await ask(turn + 1, run);
       return;
     }
@@ -468,7 +514,7 @@ export function SamInterview({
             <p className="call-role">Interview coach · Talent Crafters</p>
             {position ? <p className="call-chip">Preparing for: {position}</p> : null}
             <p className="call-hint">
-              {firstName}, this works like a real phone interview. Sam will speak, then listen. Answer out loud, and when you pause, Sam will reply and continue.
+              {firstName}, this works like a real phone interview. Sam will speak, then listen. Answer out loud, or ask him if something is unclear. He will answer you, then give you a tip.
             </p>
             <p className="call-hint muted">Turn your sound on and allow the microphone when your browser asks.</p>
             <button type="button" className="call-start" onClick={begin} aria-label="Start the interview call">
@@ -491,9 +537,11 @@ export function SamInterview({
           : "Your turn to speak"
         : phase === "typing"
           ? "Your turn to answer"
-          : speaking
-            ? "Speaking…"
-            : "…";
+          : phase === "thinking"
+            ? "Sam is thinking…"
+            : speaking
+              ? "Speaking…"
+              : "…";
   const liveAnswer = current === WARMUP ? warmupAnswer : answers[current] ?? "";
   const done = inQuestions ? current + (phase === "replying" || phase === "closing" ? 1 : 0) : 0;
 

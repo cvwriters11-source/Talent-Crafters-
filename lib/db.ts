@@ -42,9 +42,9 @@ function seed(db: DatabaseSync) {
   const insertSetting = db.prepare("INSERT OR IGNORE INTO settings (key, value) VALUES (?, ?)");
   const defaults: Record<string, string> = {
     contact_email: "hello@talentcrafters.com",
-    contact_phone: "+27 10 500 2200",
+    contact_phone: "061 128 3930",
     contact_address: "Sandton, Johannesburg, South Africa",
-    contact_whatsapp: "+27611283930",
+    contact_whatsapp: "061 128 3930",
     social_linkedin: "https://www.linkedin.com",
     social_facebook: "https://www.facebook.com",
     social_instagram: "https://www.instagram.com",
@@ -76,17 +76,35 @@ function seed(db: DatabaseSync) {
     ]),
     map_query: "Sandton, Johannesburg",
     discovery_json: JSON.stringify({
-      running: false,
-      intervalMinutes: 360,
+      running: true,
+      intervalMinutes: 60,
       countries: [],
       industries: [],
       categories: [],
       lastScheduledAt: null,
       defaultQuery: "",
+      hourlyReady: true,
     }),
   };
   for (const [key, value] of Object.entries(defaults)) insertSetting.run(key, value);
-  db.prepare("UPDATE settings SET value = ? WHERE key = 'contact_whatsapp' AND value = '+27105002200'").run(defaults.contact_whatsapp);
+  const oldOfficeNumbers = "('27105002200', '0105002200', '105002200', '0747648452', '27747648452', '27611283930')";
+  const digits = "replace(replace(replace(replace(value, ' ', ''), '+', ''), '-', ''), '(', '')";
+  db.prepare(`UPDATE settings SET value = ? WHERE key = 'contact_phone' AND ${digits} IN ${oldOfficeNumbers}`).run(defaults.contact_phone);
+  db.prepare(`UPDATE settings SET value = ? WHERE key = 'contact_whatsapp' AND ${digits} IN ${oldOfficeNumbers}`).run(defaults.contact_whatsapp);
+  const discoveryRow = db.prepare("SELECT value FROM settings WHERE key = 'discovery_json'").get() as { value: string } | undefined;
+  if (discoveryRow) {
+    try {
+      const parsed = JSON.parse(discoveryRow.value) as Record<string, unknown>;
+      if (parsed.hourlyReady !== true) {
+        parsed.running = true;
+        parsed.intervalMinutes = 60;
+        parsed.hourlyReady = true;
+        db.prepare("UPDATE settings SET value = ? WHERE key = 'discovery_json'").run(JSON.stringify(parsed));
+      }
+    } catch {
+      db.prepare("UPDATE settings SET value = ? WHERE key = 'discovery_json'").run(defaults.discovery_json);
+    }
+  }
 
   const industryCount = db.prepare("SELECT COUNT(*) AS count FROM industries").get() as { count: number };
   if (industryCount.count === 0) {
@@ -433,6 +451,14 @@ export function getDb() {
   }
   if (!coachingColumns.some((column) => column.name === "position")) {
     db.exec("ALTER TABLE coaching_sessions ADD COLUMN position TEXT");
+  }
+  const jobColumns = db.prepare("PRAGMA table_info(jobs)").all() as { name: string }[];
+  if (!jobColumns.some((column) => column.name === "source_posted_at")) {
+    db.exec("ALTER TABLE jobs ADD COLUMN source_posted_at TEXT");
+  }
+  const userColumns = db.prepare("PRAGMA table_info(users)").all() as { name: string }[];
+  if (!userColumns.some((column) => column.name === "google_sub")) {
+    db.exec("ALTER TABLE users ADD COLUMN google_sub TEXT");
   }
 
   let fts = false;

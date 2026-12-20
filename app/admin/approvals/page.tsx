@@ -46,7 +46,7 @@ export default async function ApprovalsPage({ searchParams }: { searchParams: Pr
     <Dash role={user.role} name={user.display_name || user.email} userId={user.id} title="Approve vacancies" path="/admin/approvals">
       <Flash notice={query.notice} />
       <p className="muted" style={{ marginBottom: "1rem" }}>
-        Nothing appears on the public jobs page until it is published here. Read each vacancy, then publish it or reject it. Tick several to decide them together.
+        Discovery adds new vacancies here every hour. Nothing appears on the public jobs page until it is published here. Read each vacancy, then publish it or reject it. Tick several to decide them together.
       </p>
 
       <form className="filters" action="/admin/approvals">
@@ -112,7 +112,7 @@ export default async function ApprovalsPage({ searchParams }: { searchParams: Pr
                     {job.industry ? <li>{job.industry}</li> : null}
                     <li>{job.salary_text || "Salary not advertised"}</li>
                     <li className={closed ? "late" : ""}>{job.deadline ? `${closed ? "Closed" : "Closes"} ${job.deadline}` : "No closing date"}</li>
-                    <li>Added {job.created_at.slice(0, 10)}</li>
+                    <li>Posted {(job.source_posted_at || job.created_at).slice(0, 10)}</li>
                   </ul>
                   <p className="review-snippet">{snippet(job.description, 240)}</p>
                   {job.description.length > 240 || job.requirements ? (

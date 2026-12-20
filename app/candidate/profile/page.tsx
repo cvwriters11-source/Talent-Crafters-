@@ -8,15 +8,18 @@ import { getCandidate, listIndustries } from "@/lib/repo";
 
 export const dynamic = "force-dynamic";
 
-export default async function ProfilePage({ searchParams }: { searchParams: Promise<{ notice?: string; error?: string }> }) {
+export default async function ProfilePage({ searchParams }: { searchParams: Promise<{ notice?: string; error?: string; next?: string }> }) {
   const user = await requireUser(["candidate"]);
   const query = await searchParams;
+  const next = query.next && query.next.startsWith("/") ? query.next : "";
   const profile = getCandidate(user.id);
   if (!profile) return null;
   return (
     <Dash role={user.role} name={profile.full_name} userId={user.id} title="Personal profile" path="/candidate/profile">
       <Flash notice={query.notice} error={query.error} />
+      {!profile.phone ? <p className="notice">Add your phone number to finish signing up, then return to the vacancy.</p> : null}
       <form action={updateCandidateAction} className="card" style={{ display: "grid", gap: "0.8rem" }}>
+        <input type="hidden" name="next" value={next} />
         <div className="field-row">
           <label>Name<input name="firstName" defaultValue={profile.first_name || profile.full_name.split(" ")[0]} required /></label>
           <label>Surname<input name="surname" defaultValue={profile.surname || profile.full_name.split(" ").slice(1).join(" ")} required /></label>

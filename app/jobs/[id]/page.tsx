@@ -7,6 +7,7 @@ import { SubmitButton } from "@/components/SubmitButton";
 import { applyAction, saveJobAction } from "@/lib/actions";
 import { getCurrentUser } from "@/lib/auth";
 import { STATUS_LABELS } from "@/lib/constants";
+import { formatJobDate, jobPostedDate } from "@/lib/dates";
 import { getCandidate, getJob, isSaved } from "@/lib/repo";
 
 export const dynamic = "force-dynamic";
@@ -40,17 +41,6 @@ function countryCode(country: string) {
   return COUNTRY_CODES[country.trim().toLowerCase()] || "";
 }
 
-function publishedStamp(value: string | null) {
-  if (!value) return null;
-  const parsed = new Date(value.includes("T") ? value : `${value.replace(" ", "T")}Z`);
-  if (Number.isNaN(parsed.getTime())) return null;
-  const zone = "Africa/Johannesburg";
-  return {
-    date: new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: zone }).format(parsed),
-    time: new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: zone }).format(parsed),
-  };
-}
-
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
   const job = getJob((await params).id);
   return { title: job?.title || "Vacancy" };
@@ -64,7 +54,6 @@ export default async function JobPage({ params, searchParams }: { params: Promis
   if (!job || (job.status !== "published" && user?.role !== "admin" && user?.role !== "super_admin" && user?.id !== job?.posted_by)) notFound();
   const saved = user ? isSaved(user.id, job.id) : false;
   const profile = user?.role === "candidate" ? getCandidate(user.id) : null;
-  const posted = publishedStamp(job.published_at || job.created_at);
   const country = job.country || job.location || "";
   const flag = country && country.toLowerCase() !== "remote" ? countryCode(country) : "";
   return (
@@ -76,8 +65,8 @@ export default async function JobPage({ params, searchParams }: { params: Promis
           <div>
             <h1 style={{ fontSize: "clamp(2.4rem, 4vw, 4rem)" }}>{job.title}</h1>
             <p className="job-facts">
-              {posted && <span>Published {posted.date}</span>}
-              {posted && <span>{posted.time}</span>}
+              {jobPostedDate(job) && <span>Posted {jobPostedDate(job)}</span>}
+              <span>{job.deadline ? `Closes ${formatJobDate(job.deadline)}` : "Closing date not advertised"}</span>
               {country && (
                 <span>
                   {flag ? <img className="flag" src={`https://flagcdn.com/w40/${flag.toLowerCase()}.png`} alt="" width={22} height={16} /> : null}
@@ -114,9 +103,8 @@ export default async function JobPage({ params, searchParams }: { params: Promis
               <h3>Apply</h3>
               {!user && (
                 <div style={{ display: "grid", gap: "0.6rem" }}>
-                  <p className="muted">Only a registered candidate can apply.</p>
-                  <Link className="btn" href="/register/candidate" style={{ width: "100%" }}>Create a candidate account</Link>
-                  <Link className="btn ghost" href={`/login?next=/jobs/${job.id}`} style={{ width: "100%" }}>Sign in</Link>
+                  <p className="muted">Read the vacancy, then apply. You will be asked to sign in or sign up with Google, or with your phone number and password.</p>
+                  <Link className="btn" href={`/login?next=${encodeURIComponent(`/jobs/${job.id}`)}&intent=apply`} style={{ width: "100%" }}>Apply</Link>
                 </div>
               )}
               {user && user.role !== "candidate" && <p className="muted">Applications are submitted from candidate accounts.</p>}

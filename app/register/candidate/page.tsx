@@ -23,6 +23,10 @@ export default async function CandidateRegisterPage({ searchParams }: { searchPa
         <h1 style={{ fontSize: "3.2rem" }}>Create your profile</h1>
         <p className="muted" style={{ margin: "0.6rem 0 1rem" }}>Only a registered candidate can apply. Choose your field and two open vacancies. When a new role is published in that field, you will get a notification to apply. Accounts stay pending until an administrator approves them.</p>
         <Flash error={query.error} />
+        <div className="card" style={{ display: "grid", gap: "0.8rem", marginBottom: "1rem" }}>
+          <a className="btn" href="/api/auth/google" style={{ width: "100%" }}>Continue with Google</a>
+          <Link className="btn ghost" href="/register/phone" style={{ width: "100%" }}>Sign up with a phone number and password</Link>
+        </div>
         <form action={registerCandidateAction} className="card" style={{ display: "grid", gap: "0.8rem" }}>
           <input className="sr-only" name="website" tabIndex={-1} autoComplete="off" />
           <div className="field-row">

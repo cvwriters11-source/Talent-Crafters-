@@ -43,8 +43,9 @@ export default async function CoachingSessionPage({ params }: { params: Promise<
               </p>
               <ul className="call-tips">
                 <li>Find a quiet place and turn your sound on.</li>
-                <li>Answer out loud. When you pause, Sam replies and moves on.</li>
-                <li>Sam gives a quick tip after every answer, and a full report at the end.</li>
+                <li>Answer out loud, or ask Sam if something is unclear.</li>
+                <li>Sam listens, answers what you said, then gives a tip on how to handle the question.</li>
+                <li>You receive a full report at the end.</li>
               </ul>
               {junior ? (
                 <p className="muted coach-guide-link">

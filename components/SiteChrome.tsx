@@ -2,12 +2,13 @@ import Link from "next/link";
 import { Logo } from "@/components/Logo";
 import { logoutAction } from "@/lib/actions";
 import { getCurrentUser, homeForRole } from "@/lib/auth";
+import { telHref, whatsappDigits } from "@/lib/phone";
 import { content } from "@/lib/repo";
 
 export async function SiteHeader() {
   const user = await getCurrentUser();
   const copy = content();
-  const whatsapp = copy.whatsapp.replace(/[^\d]/g, "");
+  const whatsapp = whatsappDigits(copy.whatsapp);
   return (
     <header className="site-header">
       <Link href="/" className="brand" aria-label="Talent Crafters home">
@@ -60,7 +61,7 @@ export async function PublicShell({ children }: { children: React.ReactNode }) {
 
 export function SiteFooter() {
   const copy = content();
-  const whatsapp = copy.whatsapp.replace(/[^\d]/g, "");
+  const whatsapp = whatsappDigits(copy.whatsapp);
   return (
     <footer className="site-footer">
       <div className="footer-grid">
@@ -72,7 +73,7 @@ export function SiteFooter() {
           <h3>Visit</h3>
           <p>{copy.address}</p>
           <p style={{ marginTop: "0.6rem" }}><a href={`mailto:${copy.email}`}>{copy.email}</a></p>
-          <p><a href={`tel:${copy.phone}`}>{copy.phone}</a></p>
+          <p><a href={`tel:${telHref(copy.phone)}`}>{copy.phone}</a></p>
         </div>
         <div>
           <h3>Explore</h3>

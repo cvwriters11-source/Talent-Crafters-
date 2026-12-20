@@ -18,7 +18,7 @@ export default async function InterviewCoachingPage({ searchParams }: { searchPa
         <h1>Practise your interview with Sam.</h1>
         <p className="coach-intro">
           Sam is our interview coach. Tell us your experience level and Sam will ask you real interview questions out loud.
-          Answer by speaking or typing, and get feedback on every answer at the end.
+          Answer by speaking or typing. Sam listens, answers what you ask, and gives you a tip on each question.
         </p>
       </section>
       <section className="wrap coach-wrap">

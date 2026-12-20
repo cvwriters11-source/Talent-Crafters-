@@ -1,3 +1,5 @@
+import { execFile } from "child_process";
+import { promisify } from "util";
 import { ADZUNA_COUNTRY_CODES, AFRICAN_COUNTRIES, HIRING_COUNTRIES, USER_AGENT } from "./constants";
 import {
   classifyEmail,
@@ -32,6 +34,7 @@ import {
   listCategories,
   listIndustries,
   markStaleRuns,
+  runningDiscovery,
   saveDiscoverySettings,
   startRun,
   updateCompany,
@@ -51,9 +54,140 @@ export type RawVacancy = {
   industryHint?: string;
   level: string;
   deadline?: string;
+  postedAt?: string;
 };
 
-const running = { current: false };
+const CAREERS24_LIST = "https://www.careers24.com/jobs/se-it/rmt-incl/?sort=dateposted&ref=sbj";
+const BROWSER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
+const execFileAsync = promisify(execFile);
+const MONTHS: Record<string, string> = {
+  jan: "01", feb: "02", mar: "03", apr: "04", may: "05", jun: "06",
+  jul: "07", aug: "08", sep: "09", oct: "10", nov: "11", dec: "12",
+};
+
+function decodeHtml(value: string) {
+  return value
+    .replace(/&nbsp;/gi, " ")
+    .replace(/&amp;/gi, "&")
+    .replace(/&lt;/gi, "<")
+    .replace(/&gt;/gi, ">")
+    .replace(/&#39;|&apos;/gi, "'")
+    .replace(/&quot;/gi, '"')
+    .replace(/<[^>]+>/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function careersDate(value: string) {
+  const dayFirst = value.match(/(\d{1,2})\s+([A-Za-z]{3,9})\s+(\d{4})/);
+  const monthFirst = value.match(/([A-Za-z]{3,9})\s+(\d{1,2})\s+(\d{4})/);
+  const day = dayFirst?.[1] || monthFirst?.[2];
+  const monthName = (dayFirst?.[2] || monthFirst?.[1] || "").slice(0, 3).toLowerCase();
+  const year = dayFirst?.[3] || monthFirst?.[3];
+  const month = MONTHS[monthName];
+  if (!day || !month || !year) return "";
+  return `${year}-${month}-${day.padStart(2, "0")}`;
+}
+
+async function fetchCareersHtmlOnce(url: string) {
+  if (!url.startsWith("https://www.careers24.com/")) throw new Error("Unexpected Careers24 address");
+  try {
+    const response = await fetch(url, {
+      headers: { "User-Agent": BROWSER_AGENT, Accept: "text/html" },
+      signal: AbortSignal.timeout(15000),
+      redirect: "follow",
+    });
+    if (response.ok) return await response.text();
+    if (response.status !== 403) throw new Error(`${response.status} from Careers24`);
+  } catch (error) {
+    if (error instanceof Error && !/403|fetch failed|blocked|aborted|timeout/i.test(error.message)) throw error;
+  }
+  const curl = process.platform === "win32" ? "curl.exe" : "curl";
+  const { stdout } = await execFileAsync(curl, ["-sL", "--max-time", "20", "-A", BROWSER_AGENT, "-H", "Accept: text/html", url], {
+    maxBuffer: 2_000_000,
+    timeout: 25000,
+  });
+  if (!stdout || /you have been blocked/i.test(stdout)) throw new Error("Careers24 blocked the request");
+  return stdout;
+}
+
+async function fetchCareersHtml(url: string) {
+  let lastError: unknown;
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    try {
+      return await fetchCareersHtmlOnce(url);
+    } catch (error) {
+      lastError = error;
+      await new Promise((resolve) => setTimeout(resolve, 900));
+    }
+  }
+  throw lastError instanceof Error ? lastError : new Error("Careers24 request failed");
+}
+
+async function fromCareers24(query: string): Promise<RawVacancy[]> {
+  const listing = await fetchCareersHtml(CAREERS24_LIST);
+  const cards = [...listing.matchAll(/<div class="job-card"[\s\S]*?<\/div>\s*<\/div>\s*<\/div>/g)].map((match) => match[0]);
+  if (!cards.length) throw new Error("Careers24 listing had no job cards");
+  const needle = query.toLowerCase();
+  const vacancies: RawVacancy[] = [];
+  for (const card of cards.slice(0, 12)) {
+    const href = card.match(/href="(\/jobs\/adverts\/[^"]+)"/)?.[1];
+    const title = decodeHtml(card.match(/<h2>([\s\S]*?)<\/h2>/)?.[1] || "");
+    if (!href || !title) continue;
+    const locationLine = decodeHtml(card.match(/<li>\s*([\s\S]*?)<\/li>/)?.[1] || "");
+    const employment = decodeHtml(card.match(/Job Type:\s*([^<]+)/)?.[1] || "");
+    const postedAt = careersDate(card.match(/Posted:\s*([^<]+)/)?.[1] || "");
+    const daysLeft = card.match(/(\d+)\s+Days left/i);
+    if (/closed/i.test(card)) continue;
+    const url = new URL(href, "https://www.careers24.com");
+    url.search = "";
+    await new Promise((resolve) => setTimeout(resolve, 350));
+    let detail = "";
+    try {
+      detail = await fetchCareersHtml(url.toString());
+    } catch {
+      continue;
+    }
+    const company = decodeHtml(detail.match(/Employer:[\s\S]*?<strong>([\s\S]*?)<\/strong>/i)?.[1] || "");
+    const description = detail.match(/<div class="v-descrip">([\s\S]*?)<\/div>/)?.[1] || "";
+    const requirements = detail.match(/Candidate Requirements<\/h1>([\s\S]*?)(?:<h1|Hot Job)/i)?.[1] || "";
+    const salary = decodeHtml(detail.match(/Salary:\s*(?:<\/span>)?\s*([^<]+)/i)?.[1] || "");
+    const deadline = careersDate(detail.match(/Apply before\s+([^|<]+)/i)?.[1] || "");
+    const place = [locationLine.replace(/\bRemote\b/i, "").trim(), "South Africa"].filter(Boolean).join(", ");
+    const body = `${description}${requirements ? `\nCandidate Requirements\n${requirements}` : ""}`;
+    if (!company || !body.trim()) continue;
+    if (needle && !`${title} ${company} ${place} ${decodeHtml(body)}`.toLowerCase().includes(needle)) continue;
+    if (deadline && deadline < new Date().toISOString().slice(0, 10)) continue;
+    vacancies.push({
+      sourceName: "Careers24",
+      company,
+      title,
+      descriptionHtml: body,
+      location: place,
+      url: url.toString(),
+      salaryText: salary,
+      employment,
+      category: "",
+      industryHint: "Information Technology",
+      level: "",
+      deadline: deadline || (daysLeft ? "" : ""),
+      postedAt,
+    });
+  }
+  return vacancies;
+}
+
+const running = { current: false, startedAt: 0, token: 0 };
+const RUN_LIMIT_MS = 12 * 60_000;
+
+function rememberScheduledRun(failedHard: boolean) {
+  const settings = discoverySettings();
+  const interval = Math.max(15, settings.intervalMinutes || 60);
+  const stamp = failedHard
+    ? new Date(Date.now() - Math.max(0, interval - 10) * 60_000).toISOString()
+    : new Date().toISOString();
+  saveDiscoverySettings({ ...settings, lastScheduledAt: stamp });
+}
 
 async function fetchJson(url: string) {
   const response = await fetch(url, {
@@ -358,9 +492,13 @@ export async function runDiscovery(options: {
   industries?: string[];
   categories?: string[];
 }) {
-  if (running.current) return { skipped: true as const };
-  running.current = true;
   markStaleRuns();
+  if (runningDiscovery()) return { skipped: true as const };
+  if (running.current && Date.now() - running.startedAt < RUN_LIMIT_MS) return { skipped: true as const };
+  const token = running.token + 1;
+  running.current = true;
+  running.startedAt = Date.now();
+  running.token = token;
   const settings = discoverySettings();
   const query = (options.query ?? settings.defaultQuery ?? "").trim();
   const filters = {
@@ -381,6 +519,9 @@ export async function runDiscovery(options: {
       ...filters.countries
         .filter((country) => MYJOBMAG_FEEDS[country])
         .map((country): [string, () => Promise<RawVacancy[]>] => [`MyJobMag ${country}`, () => fromMyJobMag(query, country)]),
+      ...(filters.countries.includes("South Africa")
+        ? ([["Careers24", () => fromCareers24(query)]] as [string, () => Promise<RawVacancy[]>][])
+        : []),
       ["Adzuna", () => fromAdzuna(query, filters.countries)],
       ...(filters.remote
         ? ([
@@ -448,10 +589,6 @@ export async function runDiscovery(options: {
       const requirements = sectionAfter(description, ["requirements", "what you will need", "what you'll need", "your profile"]);
       const qualifications = sectionAfter(description, ["qualifications", "education"]);
       try {
-        const { proposeToCompany } = await import("./region");
-        if (company.country && HIRING_COUNTRIES.includes(company.country as (typeof HIRING_COUNTRIES)[number])) {
-          await proposeToCompany(company.id, vacancy.title);
-        }
         createJob({
           company_id: company.id,
           posted_by: null,
@@ -472,6 +609,7 @@ export async function runDiscovery(options: {
           industry,
           category,
           deadline: vacancy.deadline || extractDeadline(description),
+          source_posted_at: vacancy.postedAt || null,
           source_url: vacancy.url.slice(0, 500),
           reference_code: extractReference(description),
           origin: "discovery",
@@ -481,6 +619,15 @@ export async function runDiscovery(options: {
         created += 1;
       } catch {
         duplicates += 1;
+        continue;
+      }
+      try {
+        const { proposeToCompany } = await import("./region");
+        if (company.country && HIRING_COUNTRIES.includes(company.country as (typeof HIRING_COUNTRIES)[number])) {
+          await proposeToCompany(company.id, vacancy.title);
+        }
+      } catch (error) {
+        errors.push(`Company proposal: ${error instanceof Error ? error.message : "skipped"}`);
       }
     }
 
@@ -512,60 +659,67 @@ export async function runDiscovery(options: {
     }
 
     if (created > 0) {
-      await Promise.all(
-        adminIds().map((admin) =>
-          notify({
-            userId: admin.id,
-            title: "New vacancies awaiting review",
-            body: `${created} discovered ${created === 1 ? "vacancy is" : "vacancies are"} in the approval queue.`,
-            href: "/admin/discovery",
-          }),
-        ),
-      );
-    }
-    if (options.trigger === "scheduled") {
-      saveDiscoverySettings({ ...discoverySettings(), lastScheduledAt: new Date().toISOString() });
+      try {
+        await Promise.all(
+          adminIds().map((admin) =>
+            notify({
+              userId: admin.id,
+              title: "New vacancies awaiting review",
+              body: `${created} discovered ${created === 1 ? "vacancy is" : "vacancies are"} in the approval queue.`,
+              href: "/admin/approvals",
+            }),
+          ),
+        );
+      } catch (error) {
+        errors.push(`Admin notice: ${error instanceof Error ? error.message : "skipped"}`);
+      }
     }
     const status = created === 0 && errors.length && found === 0 ? "failed" : "completed";
+    if (options.trigger === "scheduled") rememberScheduledRun(status === "failed");
     finishRun(runId, { status, found, created, duplicates, enriched, error: errors.slice(0, 6).join(" | ") });
     return { skipped: false as const, found, created, duplicates, enriched, errors };
   } catch (error) {
     const message = error instanceof Error ? error.message : "Discovery failed";
+    if (options.trigger === "scheduled") rememberScheduledRun(true);
     finishRun(runId, { status: "failed", found, created, duplicates, enriched, error: message });
     return { skipped: false as const, found, created, duplicates, enriched, errors: [message] };
   } finally {
-    running.current = false;
+    if (running.token === token) running.current = false;
   }
 }
 
 export async function discoveryTick() {
-  const { expireDueJobs, adminIds: admins } = await import("./repo");
-  const due = expireDueJobs();
-  for (const job of due.expired) {
-    const recipients = job.posted_by ? [{ id: job.posted_by }] : admins();
-    for (const person of recipients) {
-      await notify({
-        userId: person.id,
-        title: "Vacancy expired",
-        body: `${job.title} passed its advertised closing date and was flagged as expired.`,
-        href: `/admin/jobs/${job.id}`,
-      });
+  try {
+    const { expireDueJobs, adminIds: admins } = await import("./repo");
+    const due = expireDueJobs();
+    for (const job of due.expired) {
+      const recipients = job.posted_by ? [{ id: job.posted_by }] : admins();
+      for (const person of recipients) {
+        await notify({
+          userId: person.id,
+          title: "Vacancy expired",
+          body: `${job.title} passed its advertised closing date and was flagged as expired.`,
+          href: `/admin/jobs/${job.id}`,
+        });
+      }
     }
-  }
-  for (const job of due.expiring) {
-    const recipients = job.posted_by ? [{ id: job.posted_by }] : admins();
-    for (const person of recipients) {
-      await notify({
-        userId: person.id,
-        title: "Vacancy closing soon",
-        body: `${job.title} closes on ${job.deadline}.`,
-        href: `/admin/jobs/${job.id}`,
-      });
+    for (const job of due.expiring) {
+      const recipients = job.posted_by ? [{ id: job.posted_by }] : admins();
+      for (const person of recipients) {
+        await notify({
+          userId: person.id,
+          title: "Vacancy closing soon",
+          body: `${job.title} closes on ${job.deadline}.`,
+          href: `/admin/jobs/${job.id}`,
+        });
+      }
     }
+  } catch (error) {
+    console.error("Vacancy expiry check", error);
   }
   const settings = discoverySettings();
   if (!settings.running) return;
-  const interval = Math.max(15, settings.intervalMinutes || 360);
+  const interval = Math.max(15, settings.intervalMinutes || 60);
   if (settings.lastScheduledAt) {
     const dueAt = Date.parse(settings.lastScheduledAt) + interval * 60_000;
     if (Number.isFinite(dueAt) && Date.now() < dueAt) return;

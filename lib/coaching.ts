@@ -259,13 +259,13 @@ export function coachingScript(level: CoachingLevel, firstName: string, question
   const { label } = COACHING_LEVELS[level];
   const role = positionPhrase(position);
   return [
-    `${greeting()}, ${firstName}, and welcome to Talent Crafters. My name is Sam, and I am an interview coach here. Today I will be preparing you for your interview for ${role}. I will ask you ${questions.length} questions, the way a real interviewer would for a ${label.toLowerCase()} candidate. Answer naturally, as if we were sitting across the table from each other. After each answer I will give you a quick tip, and at the end you will receive a full report.`,
+    `${greeting()}, ${firstName}, and welcome to Talent Crafters. My name is Sam, and I am an interview coach here. Today I will be preparing you for your interview for ${role}. I will ask you ${questions.length} questions, the way a real interviewer would for a ${label.toLowerCase()} candidate. Answer naturally, as if we were sitting across the table from each other. If something is unclear, ask me. I will listen, answer you, and then give you a tip on how to handle the question. At the end you will receive a full report.`,
     ...questions.map((question, index) => questionLine(question, index, questions.length)),
     `Thank you, ${firstName}. That brings us to the end of the interview. You have done the right thing by practising for ${role}. Your full interview report is ready on your screen. If you would like help with your CV or your next interview, call the Talent Crafters office. I wish you all the best. Goodbye for now.`,
   ];
 }
 
-export const SAM_WARMUP = "Before we start, how are you feeling today?";
+export const SAM_WARMUP = "Before we start, how are you feeling today? If you have a question, you can ask me.";
 
 const WARMUP_REPLIES = {
   nervous: "Thank you for being honest. Feeling a little nervous is completely normal, and it shows that this matters to you. Take a deep breath. We will take it one question at a time.",
@@ -346,49 +346,189 @@ export function reviewAnswer(answer: string, question?: CoachingQuestion): Answe
   return { score, notes };
 }
 
-const SAM_REPLIES = {
-  silent: "I did not hear an answer, and that is okay. You will find a suggested answer in your feedback. Let us keep going.",
-  strong: "That was a strong answer. It was clear, and you backed it up with an example. Well done.",
-  briefGood: "That is clear and professional. Good.",
-  briefShort: "In a real interview, answer in a full and polite sentence, so you sound confident.",
-  short: "That answer was quite short. In a real interview, give a bit more detail and a short example, so the interviewer can picture you in the job.",
-  long: "There was a lot in that answer. Try to keep to the main points, so the interviewer stays with you.",
-  keyPoints: "I heard you. To make it stronger, link your answer to what the employer needs for {role}, like your attitude, your skills and your willingness to learn.",
-  example: "Good points. Next time, add a short example from your studies, work or volunteering. Examples are what interviewers remember.",
-  number: "Good story. Where you can, add a number, such as how many people, how much time or how much money. It makes your answer more convincing.",
-  result: "Good example. Remember to finish with the result: what changed because of what you did, and what you learned.",
-} as const;
+export type SamTurn = { text: string; listenAgain: boolean };
 
-export type SamReplyKey = keyof typeof SAM_REPLIES;
+const COACHING_ASK =
+  /\b(what should i|how should i|how do i answer|how can i answer|can you repeat|say that again|please repeat|what do you mean|i don'?t understand|i do not understand|give me an example|can you help|what is this|are you (a )?(real|human|person|robot)|how many questions|how long)\b/i;
 
-const REPLY_OPENERS = ["Thank you, {name}.", "Okay, thank you.", "Thank you for that answer."];
-
-export function isSamReplyKey(value: string): value is SamReplyKey {
-  return Object.prototype.hasOwnProperty.call(SAM_REPLIES, value);
+function wordCount(text: string) {
+  const clean = text.trim();
+  return clean ? clean.split(/\s+/).length : 0;
 }
 
-export function samReplyKey(answer: string, question?: CoachingQuestion): SamReplyKey {
+function heardPhrase(answer: string) {
+  const clean = answer.replace(/\s+/g, " ").trim();
+  const sentence = (clean.split(/(?<=[.!?])\s+/)[0] || clean).replace(/[.!?]+$/, "");
+  const words = sentence.split(" ").filter(Boolean);
+  const clipped = words.slice(0, 14).join(" ");
+  return words.length > 14 ? `${clipped}…` : clipped;
+}
+
+function closingQuestion(question?: CoachingQuestion) {
+  return /questions for us/i.test(question?.text || "");
+}
+
+/** True when the candidate is asking Sam something, rather than answering the interview question. */
+export function candidateIsAsking(answer: string, question?: CoachingQuestion) {
   const text = answer.trim();
-  const words = text ? text.split(/\s+/).length : 0;
+  if (!text) return false;
   const lower = text.toLowerCase();
-  const style = question?.style ?? "story";
-  if (words === 0) return "silent";
-  if (style === "brief") return words < 8 ? "briefShort" : "briefGood";
-  if (words < 25) return "short";
-  if (words > (style === "general" ? 220 : 260)) return "long";
-  if (style === "general") {
-    if (keywordHits(lower, question?.keywords) === 0) return "keyPoints";
-    return EXAMPLE_PATTERN.test(lower) ? "strong" : "example";
+  const words = wordCount(text);
+  if (COACHING_ASK.test(lower)) return words <= 40;
+  if (closingQuestion(question)) return false;
+  if (/\?\s*$/.test(text) && words <= 28) return true;
+  if (/\bhow are you\b/.test(lower) && words <= 12) return true;
+  return /^(can you|could you|would you|do you|does|did you|is there|are you|should i|may i|what do you|what should i|how should i|how do i|why should i)\b/.test(lower) && words <= 18;
+}
+
+function employerAnswer(answer: string, position?: string | null) {
+  const lower = answer.toLowerCase();
+  const role = positionPhrase(position);
+  const parts: string[] = [];
+  if (/\b(typical day|day look|duties|responsib|what (will|would) i do)\b/.test(lower)) {
+    parts.push(`A typical day in ${role} follows the main duties of the job, working with colleagues, and reporting to your supervisor.`);
   }
-  if (!EXAMPLE_PATTERN.test(lower)) return "example";
-  if (!/\d|percent|%|\b(rand|r\d)/.test(lower)) return "number";
-  if (!/\b(result|outcome|achieved|improved|increased|reduced|saved|delivered|learned|learnt|helped me|taught me)\b/.test(lower)) return "result";
-  return "strong";
+  if (/\b(team|colleague|who (will|would) i work|manager|supervisor)\b/.test(lower)) {
+    parts.push(`For ${role}, you would work with a team and a supervisor you can ask for guidance.`);
+  }
+  if (/\b(train|training|learn|develop|growth|grow|course)\b/.test(lower)) {
+    parts.push("There is usually training at the start, and room to learn as you gain experience.");
+  }
+  if (/\b(next step|hear back|when will i|feedback|outcome)\b/.test(lower)) {
+    parts.push("After the interview, the employer usually reviews the candidates and contacts you about the next step.");
+  }
+  if (/\b(challenge|difficult|hardest)\b/.test(lower)) {
+    parts.push("The early challenge is learning the role carefully and asking when you are unsure.");
+  }
+  if (/\b(salary|pay|paid|wage)\b/.test(lower)) {
+    parts.push("Salary is best discussed once they are ready to make an offer. You can ask what the range is for the role.");
+  }
+  if (/\b(start|notice|when can i)\b/.test(lower)) {
+    parts.push("They will usually tell you the preferred start date. Be honest about your notice period.");
+  }
+  if (/\b(remote|office|hybrid|where)\b/.test(lower)) {
+    parts.push("Ask whether the role is in the office, hybrid, or remote, and where the team is based.");
+  }
+  if (!parts.length) {
+    parts.push(`That is a fair question for ${role}. In the real interview, the employer will answer from how their team actually works.`);
+  }
+  return parts.slice(0, 2).join(" ");
 }
 
-export function samReplyText(key: SamReplyKey, firstName: string, variant: number, position?: string | null) {
-  const opener = key === "silent" ? "" : `${REPLY_OPENERS[Math.abs(variant) % REPLY_OPENERS.length].replace("{name}", firstName)} `;
-  return `${opener}${SAM_REPLIES[key].replace("{role}", positionPhrase(position))}`;
+function spokenSample(answer: string, firstName: string, position?: string | null) {
+  const role = (position || "this field").trim();
+  return answer
+    .replace(/\[Full Name\]/gi, firstName)
+    .replace(/\[Industry\/Field\]/gi, role)
+    .replace(/\[mention the main responsibilities\]/gi, `the main duties of the ${role} role`)
+    .replace(/\[[^\]]+\]/g, "the details that are true for you");
 }
 
-export const SAM_NUDGE = "Take your time, {name}. I am listening.";
+function answerCandidateQuestion(answer: string, firstName: string, question: CoachingQuestion | null, position?: string | null) {
+  const lower = answer.toLowerCase();
+  const role = positionPhrase(position);
+  if (/\b(repeat|say that again|didn'?t (hear|catch)|pardon)\b/.test(lower) && question) {
+    return `Of course, ${firstName}. The question is: ${question.text}`;
+  }
+  if (/\b(what do you mean|don'?t understand|do not understand|explain)\b/.test(lower) && question) {
+    return `Good question, ${firstName}. When I ask, “${question.text.replace(/[.?!]+$/, "")}”, I want to hear how you would handle this in your own words. Here is a tip: ${question.tip}`;
+  }
+  if (/\b(example|sample|what should i say|how should i|how do i answer|how can i answer|help me)\b/.test(lower) && question) {
+    const sample = question.answer ? ` One way to say it is: ${spokenSample(question.answer, firstName, position)}` : "";
+    return `Take your time, ${firstName}. Here is how to handle this question: ${question.tip}${sample} Now try it in your own words.`;
+  }
+  if (/\b(how many questions|how long)\b/.test(lower)) {
+    return "We will go one question at a time. There is no rush. Answer when you are ready.";
+  }
+  if (/\b(are you|real|human|robot|person)\b/.test(lower)) {
+    return `I am Sam, your interview coach at Talent Crafters. I am here to listen and help you prepare for ${role}.`;
+  }
+  if (/\b(salary|pay)\b/.test(lower)) {
+    return "I cannot give a salary figure in this practice. In the real interview, say you are open to a salary in line with the role and the market, or give a range you have researched.";
+  }
+  if (/\b(company|organisation|organization|who are you hiring)\b/.test(lower)) {
+    return `In this practice I am standing in for the employer for ${role}. In the real interview, speak about the company you researched: what they do, and why it interests you.`;
+  }
+  if (question) {
+    return `I heard your question. ${employerAnswer(answer, position)} If you were asking how to answer, ${question.tip} Ask me again if you need to, or go ahead and answer the question.`;
+  }
+  return `I heard you, ${firstName}. This practice is to prepare you for ${role}. Ask me anything that is unclear, and I will answer.`;
+}
+
+function tipAfterAnswer(answer: string, question: CoachingQuestion, position?: string | null) {
+  const review = reviewAnswer(answer, question);
+  const role = positionPhrase(position);
+  const improve = review.notes.find((note) => !/^Strong|^Clear and professional/.test(note));
+  if (!improve) return `Here is a tip to keep: ${question.tip}`;
+  return `Here is a tip for ${role}: ${question.tip} ${improve}`;
+}
+
+function acknowledgeAnswer(answer: string, firstName: string) {
+  const phrase = heardPhrase(answer);
+  if (!phrase) return `Thank you, ${firstName}. I heard you.`;
+  return `Thank you, ${firstName}. I heard you. You said, “${phrase}.”`;
+}
+
+export function samTurnReply(
+  answer: string,
+  firstName: string,
+  question: CoachingQuestion | null,
+  position?: string | null,
+  warmup = false,
+): SamTurn {
+  const text = answer.trim();
+  if (warmup) {
+    if (!text) return { text: `That is alright, ${firstName}. We can begin when you are ready.`, listenAgain: false };
+    if (/\bhow are you\b/i.test(text) && !/\b(good|great|fine|well|nervous|okay|ok)\b/i.test(text)) {
+      return { text: `I am well, thank you for asking, ${firstName}. And how are you feeling today?`, listenAgain: true };
+    }
+    if (candidateIsAsking(text) || COACHING_ASK.test(text)) {
+      return { text: answerCandidateQuestion(text, firstName, question, position), listenAgain: true };
+    }
+    let reply: string = warmupReplyText(warmupKey(text));
+    if (/\bhow are you\b/i.test(text)) reply = `I am well, thank you for asking. ${reply}`;
+    const phrase = heardPhrase(text);
+    return { text: `Thank you for telling me. You said, “${phrase}.” ${reply}`, listenAgain: false };
+  }
+
+  if (!question) return { text: `Thank you, ${firstName}.`, listenAgain: false };
+
+  if (!text) {
+    return {
+      text: `I did not catch an answer that time, and that is okay. Take a breath. Here is a tip for this question: ${question.tip} Your suggested answer will also be in the report.`,
+      listenAgain: false,
+    };
+  }
+
+  if (/\b(i don'?t know|i do not know|not sure|no idea)\b/i.test(text) && wordCount(text) <= 12) {
+    return {
+      text: `That is alright, ${firstName}. Many people freeze on this question. Here is how to handle it: ${question.tip} When you are ready, try the question again in your own words.`,
+      listenAgain: true,
+    };
+  }
+
+  if (candidateIsAsking(text, question)) {
+    return { text: answerCandidateQuestion(text, firstName, question, position), listenAgain: true };
+  }
+
+  if (closingQuestion(question)) {
+    const declined = /\b(no|nothing|none|no questions)\b/i.test(text) && !/\?/.test(text) && wordCount(text) <= 16;
+    if (declined) {
+      return {
+        text: `Thank you, ${firstName}. You said you have no questions. In a real interview, that can sound as if you are not interested. Here is a tip: ${question.tip}`,
+        listenAgain: false,
+      };
+    }
+    return {
+      text: `Thank you for asking, ${firstName}. ${employerAnswer(text, position)} Here is a tip: ${question.tip}`,
+      listenAgain: false,
+    };
+  }
+
+  return {
+    text: `${acknowledgeAnswer(text, firstName)} ${tipAfterAnswer(text, question, position)}`,
+    listenAgain: false,
+  };
+}
+
+export const SAM_NUDGE = "Take your time, {name}. There is no rush. I am listening.";

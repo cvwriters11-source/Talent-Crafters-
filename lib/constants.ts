@@ -186,6 +186,7 @@ export const JOB_BOARD_HOSTS = [
   "myjobmag.co.za",
   "myjobmag.co.ke",
   "myjobmag.com",
+  "careers24.com",
   "facebook.com",
   "instagram.com",
   "twitter.com",

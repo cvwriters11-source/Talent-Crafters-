@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Dash } from "@/components/Dash";
+import { JobDates } from "@/components/JobDates";
 import { Flash } from "@/components/Flash";
 import { requireUser } from "@/lib/auth";
 import { listCandidateApplications, recommendations, unreadCount } from "@/lib/repo";
@@ -28,6 +29,7 @@ export default async function CandidateHome({ searchParams }: { searchParams: Pr
             <p className="kicker">{job.company_name}</p>
             <h3>{job.title}</h3>
             <p className="muted">{job.country || job.location}</p>
+            <JobDates job={job} />
           </Link>
         ))}
         {jobs.length === 0 && <p className="muted">Recommendations appear when published vacancies match your career field.</p>}

@@ -3,6 +3,7 @@ import { Flash } from "@/components/Flash";
 import { PublicShell } from "@/components/SiteChrome";
 import { SubmitButton } from "@/components/SubmitButton";
 import { contactAction } from "@/lib/actions";
+import { telHref, whatsappDigits } from "@/lib/phone";
 import { content } from "@/lib/repo";
 
 export const metadata: Metadata = { title: "Contact us" };
@@ -11,7 +12,7 @@ export const dynamic = "force-dynamic";
 export default async function ContactPage({ searchParams }: { searchParams: Promise<{ notice?: string; error?: string }> }) {
   const query = await searchParams;
   const copy = content();
-  const whatsapp = copy.whatsapp.replace(/[^\d]/g, "");
+  const whatsapp = whatsappDigits(copy.whatsapp);
   const map = `https://maps.google.com/maps?q=${encodeURIComponent(copy.mapQuery)}&z=14&output=embed`;
   return (
     <PublicShell>
@@ -40,7 +41,7 @@ export default async function ContactPage({ searchParams }: { searchParams: Prom
             <article className="card">
               <h3>Direct contact</h3>
               <p><a href={`mailto:${copy.email}`}>{copy.email}</a></p>
-              <p><a href={`tel:${copy.phone}`}>{copy.phone}</a></p>
+              <p><a href={`tel:${telHref(copy.phone)}`}>{copy.phone}</a></p>
               <p>{copy.address}</p>
               <p style={{ marginTop: "0.6rem" }}><a className="btn small" href={`https://wa.me/${whatsapp}`}>WhatsApp</a></p>
             </article>

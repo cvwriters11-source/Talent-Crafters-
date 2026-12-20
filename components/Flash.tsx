@@ -1,12 +1,14 @@
 export function Flash({ notice, error }: { notice?: string; error?: string }) {
   if (error) {
     const errors: Record<string, string> = {
-      auth: "That email or password is not correct.",
+      auth: "That phone number, email, or password is not correct.",
+      google: "Google sign-in is not available yet. Use your phone number and password, or ask the administrator to connect Google.",
+      phone: "Add your phone number before you continue.",
       rate: "Too many attempts. Wait a few minutes and try again.",
       suspended: "This account is suspended.",
       invalid: "Check the highlighted fields and try again.",
       consent: "Consent is required before an account can be created.",
-      exists: "An account with that email already exists.",
+      exists: "An account with that email or phone number already exists.",
       cv: "Upload a PDF or Word CV of 5 MB or less.",
       size: "That CV is larger than 5 MB.",
       missing: "Upload a CV before you apply.",

@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { clearSession, createSession, homeForRole, requireUser } from "./auth";
 import { COACHING_LEVELS, isCoachingLevel, pickQuestions, reviewAnswer, sessionQuestions } from "./coaching";
 import { hashPassword, verifyPassword } from "./db";
+import { phoneAccountEmail, phoneKey } from "./phone";
 import { removeCv, storeCv } from "./files";
 import { runDiscovery } from "./discovery";
 import { notify } from "./notify";
@@ -35,6 +36,8 @@ import {
   getJob,
   getUserByEmail,
   getUserById,
+  getUserByPhone,
+  phoneTaken,
   isSaved,
   listUsers,
   markNotificationsRead,
@@ -81,23 +84,69 @@ function checked(formData: FormData, name: string) {
 }
 
 export async function loginAction(formData: FormData) {
-  const email = clean(formData.get("email"), 160).toLowerCase();
+  const login = clean(formData.get("login") || formData.get("email"), 160);
   const password = String(formData.get("password") ?? "");
   const next = safeNext(clean(formData.get("next"), 200));
-  const key = email || "unknown";
+  const intent = clean(formData.get("intent"), 20);
+  const key = login.toLowerCase() || "unknown";
   const current = attempts.get(key);
+  const fail = `/login?error=auth${next ? `&next=${encodeURIComponent(next)}` : ""}${intent ? `&intent=${encodeURIComponent(intent)}` : ""}`;
   if (current && current.reset > Date.now() && current.count >= 8) redirect("/login?error=rate");
-  const user = getUserByEmail(email);
+  const user = login.includes("@") ? getUserByEmail(login.toLowerCase()) : getUserByPhone(login) || getUserByEmail(login.toLowerCase());
   if (!user || !verifyPassword(password, user.password_hash)) {
     const prev = attempts.get(key);
     attempts.set(key, { count: (prev && prev.reset > Date.now() ? prev.count : 0) + 1, reset: Date.now() + 15 * 60_000 });
-    redirect(`/login?error=auth${next ? `&next=${encodeURIComponent(next)}` : ""}`);
+    redirect(fail);
   }
   if (user.status === "suspended") redirect("/login?error=suspended");
   attempts.delete(key);
   await createSession(user.id);
   audit(user.id, "login", "user", user.id, user.role);
   redirect(next || homeForRole(user.role));
+}
+
+export async function registerPhoneAction(formData: FormData) {
+  const firstName = clean(formData.get("firstName"), 60);
+  const surname = clean(formData.get("surname"), 60);
+  const phone = clean(formData.get("phone"), 40);
+  const password = String(formData.get("password") ?? "");
+  const next = safeNext(clean(formData.get("next"), 200));
+  const back = `/register/phone?error=invalid${next ? `&next=${encodeURIComponent(next)}` : ""}`;
+  if (!firstName || !surname || phoneKey(phone).length < 9 || !validPassword(password)) redirect(back);
+  if (formData.get("consent") !== "yes") redirect(`/register/phone?error=consent${next ? `&next=${encodeURIComponent(next)}` : ""}`);
+  if (phoneTaken(phone) || getUserByEmail(phoneAccountEmail(phone))) {
+    redirect(`/register/phone?error=exists${next ? `&next=${encodeURIComponent(next)}` : ""}`);
+  }
+  const userId = createUser({
+    email: phoneAccountEmail(phone),
+    passwordHash: hashPassword(password),
+    role: "candidate",
+    status: "pending",
+  });
+  saveCandidate({
+    user_id: userId,
+    full_name: `${firstName} ${surname}`.trim(),
+    first_name: firstName,
+    surname,
+    phone,
+    country: "South Africa",
+    location: "Not given",
+    career_field: "Administration",
+    years_experience: 0,
+    qualification: "Matric / High school",
+    cv_path: null,
+    cv_original_name: null,
+    cv_updated_at: null,
+    bio: null,
+    whatsapp_opt_in: 0,
+    email_opt_in: 0,
+  });
+  audit(userId, "register", "candidate", userId, phone);
+  for (const admin of adminIds()) {
+    await notify({ userId: admin.id, title: "New candidate registration", body: `${firstName} ${surname} is waiting for account approval.`, href: "/admin/candidates" });
+  }
+  await createSession(userId);
+  redirect(next || "/candidate?notice=pending");
 }
 
 export async function logoutAction() {
@@ -257,7 +306,8 @@ export async function updateCandidateAction(formData: FormData) {
     email_opt_in: formData.get("emailOpt") === "yes" ? 1 : 0,
   });
   revalidatePath("/candidate");
-  redirect("/candidate/profile?notice=saved");
+  const next = safeNext(clean(formData.get("next"), 200));
+  redirect(next || "/candidate/profile?notice=saved");
 }
 
 export async function uploadCvAction(formData: FormData) {

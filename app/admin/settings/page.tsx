@@ -25,7 +25,7 @@ export default async function AdminSettings({ searchParams }: { searchParams: Pr
           <p>Email notifications use SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS and SMTP_FROM.</p>
           <p style={{ marginTop: "0.5rem" }}>Optional Adzuna results use ADZUNA_APP_ID and ADZUNA_APP_KEY. Without them, discovery still reads the MyJobMag feeds for South Africa, Kenya and Nigeria, plus remote roles open to Africa from Remotive, Jobicy and Himalayas.</p>
           <p style={{ marginTop: "0.5rem" }}>WhatsApp uses WHATSAPP_WEBHOOK_URL and only for candidates who opted in.</p>
-          <p style={{ marginTop: "0.5rem" }}>A scheduler calls the discovery service every minute and runs a search when the centre is started and the interval has elapsed. An external cron can call /api/cron/discovery with the CRON_SECRET bearer token.</p>
+          <p style={{ marginTop: "0.5rem" }}>Discovery searches every hour while it is started. New vacancies stay in Approvals until an administrator publishes them. The site checks the schedule every minute. If the host stops the app between visits, an external cron can call /api/cron/discovery every hour with the CRON_SECRET bearer token.</p>
           <p style={{ marginTop: "0.7rem" }}><a href="/api/admin/export?kind=report">Export a platform report (CSV)</a></p>
         </article>
       </div>
