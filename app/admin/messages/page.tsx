@@ -13,7 +13,7 @@ export default async function MessagesPage() {
         {rows.map((row) => (
           <article key={row.id} className="card">
             <h3>{row.subject}</h3>
-            <p>{row.name} · {row.email} · {row.phone}</p>
+            <p>{[row.name, row.email, row.phone].filter(Boolean).join(" · ")}</p>
             <p>{row.message}</p>
             <p className="muted">{row.created_at}</p>
           </article>

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Dash } from "@/components/Dash";
 import { JobDates } from "@/components/JobDates";
+import { JobPlace } from "@/components/JobPlace";
 import { requireUser } from "@/lib/auth";
 import { getCandidate, searchJobs } from "@/lib/repo";
 
@@ -16,9 +17,8 @@ export default async function CandidateJobs() {
       <div className="grid-3">
         {jobs.map((job) => (
           <Link key={job.id} href={`/jobs/${job.id}`} className="card job-card">
-            <p className="kicker">{job.company_name}</p>
+            <JobPlace company={job.company_name} city={job.city} country={job.country} location={job.location} />
             <h3>{job.title}</h3>
-            <p className="muted">{job.country || job.location}</p>
             <JobDates job={job} />
           </Link>
         ))}

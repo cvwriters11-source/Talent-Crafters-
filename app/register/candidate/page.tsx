@@ -12,7 +12,7 @@ import { listIndustries, searchJobs } from "@/lib/repo";
 export const metadata: Metadata = { title: "Candidate registration" };
 export const dynamic = "force-dynamic";
 
-export default async function CandidateRegisterPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
+export default async function CandidateRegisterPage({ searchParams }: { searchParams: Promise<{ error?: string; notice?: string }> }) {
   const query = await searchParams;
   const industries = listIndustries();
   const openJobs = searchJobs({ pageSize: 40 }, true).rows;
@@ -22,13 +22,13 @@ export default async function CandidateRegisterPage({ searchParams }: { searchPa
         <p className="kicker">Candidates</p>
         <h1 style={{ fontSize: "3.2rem" }}>Create your profile</h1>
         <p className="muted" style={{ margin: "0.6rem 0 1rem" }}>Only a registered candidate can apply. Choose your field and two open vacancies. When a new role is published in that field, you will get a notification to apply. Accounts stay pending until an administrator approves them.</p>
-        <Flash error={query.error} />
+        <Flash notice={query.notice} error={query.error} />
         <div className="card" style={{ display: "grid", gap: "0.8rem", marginBottom: "1rem" }}>
           <a className="btn" href="/api/auth/google" style={{ width: "100%" }}>Continue with Google</a>
           <Link className="btn ghost" href="/register/phone" style={{ width: "100%" }}>Sign up with a phone number and password</Link>
         </div>
         <form action={registerCandidateAction} className="card" style={{ display: "grid", gap: "0.8rem" }}>
-          <input className="sr-only" name="website" tabIndex={-1} autoComplete="off" />
+          <input className="sr-only" name="company_site" tabIndex={-1} autoComplete="off" aria-hidden="true" />
           <div className="field-row">
             <label>Name<input name="firstName" required autoComplete="given-name" /></label>
             <label>Surname<input name="surname" required autoComplete="family-name" /></label>
@@ -58,12 +58,12 @@ export default async function CandidateRegisterPage({ searchParams }: { searchPa
           {openJobs.length < 2 ? (
             <p className="muted">Two published vacancies are needed before registration can include applications.</p>
           ) : (
-            <JobPick jobs={openJobs.map((job) => ({ id: job.id, title: job.title, company_name: job.company_name || "Employer", country: job.country, location: job.location, industry: job.industry }))} />
+            <JobPick jobs={openJobs.map((job) => ({ id: job.id, title: job.title, company_name: job.company_name || "Employer", city: job.city, country: job.country, location: job.location, industry: job.industry }))} />
           )}
           <label>CV upload<input name="cv" type="file" accept=".pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document" required /></label>
           <label className="check-grid"><span><input type="checkbox" name="whatsapp" value="yes" /> Send WhatsApp job alerts from 061 128 3930 when a new vacancy is published</span></label>
           <label className="check-grid"><span><input type="checkbox" name="consent" value="yes" required /> I agree to the processing of my profile and CV as described in the <Link href="/privacy">privacy notice</Link>.</span></label>
-          <SubmitButton>Submit registration</SubmitButton>
+          {openJobs.length >= 2 ? <SubmitButton>Submit registration</SubmitButton> : null}
         </form>
       </section>
     </PublicShell>

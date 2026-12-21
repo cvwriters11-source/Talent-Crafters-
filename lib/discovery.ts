@@ -18,6 +18,7 @@ import {
   inferEmployment,
   inferIndustry,
   inferLevel,
+  looksLikeInternship,
   isJobBoardHost,
   parseSalary,
   robotsAllows,
@@ -55,6 +56,7 @@ export type RawVacancy = {
   level: string;
   deadline?: string;
   postedAt?: string;
+  internship?: boolean;
 };
 
 const CAREERS24_LIST = "https://www.careers24.com/jobs/se-it/rmt-incl/?sort=dateposted&ref=sbj";
@@ -235,6 +237,12 @@ const MYJOBMAG_FEEDS: Record<string, string> = {
   Nigeria: "https://www.myjobmag.com/jobsxml.xml",
 };
 
+const MYJOBMAG_INTERNSHIPS: Record<string, string> = {
+  "South Africa": "https://www.myjobmag.co.za/cp/internships-south-africa",
+  Kenya: "https://www.myjobmag.co.ke/cp/internships-kenya",
+  Nigeria: "https://www.myjobmag.com/jobs-by-title/internship",
+};
+
 const MYJOBMAG_INDUSTRIES: Record<string, string> = {
   "Healthcare / Medical": "Healthcare",
   Pharmaceuticals: "Healthcare",
@@ -304,6 +312,109 @@ async function fromMyJobMag(query: string, country: string): Promise<RawVacancy[
     })
     .filter((item): item is RawVacancy => Boolean(item))
     .slice(0, 60);
+}
+
+function myJobMagOrigin(country: string) {
+  if (country === "Kenya") return "https://www.myjobmag.co.ke";
+  if (country === "Nigeria") return "https://www.myjobmag.com";
+  return "https://www.myjobmag.co.za";
+}
+
+const myJobMagRobots = new Map<string, string>();
+
+async function myJobMagAllows(origin: string, path: string) {
+  try {
+    let robots = myJobMagRobots.get(origin);
+    if (robots === undefined) {
+      const response = await fetch(`${origin}/robots.txt`, {
+        headers: { "User-Agent": USER_AGENT },
+        signal: AbortSignal.timeout(8000),
+      });
+      if (!response.ok) return false;
+      robots = await response.text();
+      myJobMagRobots.set(origin, robots);
+    }
+    return robotsAllows(robots, path, USER_AGENT);
+  } catch {
+    return false;
+  }
+}
+
+async function fetchMyJobMagHtml(url: string) {
+  const response = await fetch(url, {
+    headers: { "User-Agent": USER_AGENT, Accept: "text/html" },
+    signal: AbortSignal.timeout(15000),
+    redirect: "follow",
+  });
+  if (!response.ok) throw new Error(`${response.status} from MyJobMag`);
+  return response.text();
+}
+
+function myJobMagDate(value: string) {
+  const match = value.match(/([A-Za-z]{3,9})\s+(\d{1,2}),\s+(\d{4})/);
+  if (!match) return "";
+  const month = MONTHS[match[1].slice(0, 3).toLowerCase()];
+  if (!month) return "";
+  return `${match[3]}-${month}-${match[2].padStart(2, "0")}`;
+}
+
+async function fromMyJobMagInternships(query: string, country: string): Promise<RawVacancy[]> {
+  const listingUrl = MYJOBMAG_INTERNSHIPS[country];
+  const origin = myJobMagOrigin(country);
+  const listingPath = new URL(listingUrl).pathname;
+  if (!(await myJobMagAllows(origin, listingPath))) throw new Error(`MyJobMag robots.txt blocked ${listingPath}`);
+  const listing = await fetchMyJobMagHtml(listingUrl);
+  const needle = query.toLowerCase();
+  const internshipQuery = !needle || looksLikeInternship(needle);
+  const cards = [...listing.matchAll(/<h2><a href="(\/job\/[^"]+)">([\s\S]*?)<\/a><\/h2>/g)];
+  const vacancies: RawVacancy[] = [];
+  for (const card of cards.slice(0, 16)) {
+    const path = card[1];
+    const heading = decodeHtml(card[2]);
+    const split = heading.match(/^(.*)\s+at\s+(.+)$/i);
+    if (!split || !(await myJobMagAllows(origin, path))) continue;
+    await new Promise((resolve) => setTimeout(resolve, 280));
+    let detail = "";
+    try {
+      detail = await fetchMyJobMagHtml(new URL(path, origin).toString());
+    } catch {
+      continue;
+    }
+    const intro = detail.match(/<li id="printable" class="job-description">([\s\S]*?)<ul class="job-key-info">/)?.[1] || "";
+    const details = detail.match(/<div class="job-details">([\s\S]*?)<\/div>/)?.[1] || "";
+    const description = `${intro}\n${details}`.trim();
+    const location = decodeHtml(detail.match(/<span class="jkey-title">Location<\/span>\s*<span class="jkey-info">([\s\S]*?)<\/span>/)?.[1] || "") || country;
+    const employment = decodeHtml(detail.match(/<span class="jkey-title">Job Type<\/span>\s*<span class="jkey-info">([\s\S]*?)<\/span>/)?.[1] || "");
+    const salary = decodeHtml(detail.match(/<span class="jkey-title">Salary<\/span>\s*<span class="jkey-info">([\s\S]*?)<\/span>/)?.[1] || "");
+    const industry = decodeHtml(detail.match(/View Jobs in ([^<]+)/)?.[1] || "");
+    const postedAt = myJobMagDate(detail.match(/Posted:<\/b>\s*([^<]+)/)?.[1] || "");
+    const deadline = myJobMagDate(detail.match(/Expires:<\/b>\s*([^<]+)/)?.[1] || "");
+    const title = split[1].trim();
+    const company = split[2].trim();
+    const body = htmlToText(description);
+    if (!company || !title || !body) continue;
+    if (deadline && deadline < new Date().toISOString().slice(0, 10)) continue;
+    const hay = `${title} ${company} ${location} ${body}`.toLowerCase();
+    if (needle && !internshipQuery && !hay.includes(needle)) continue;
+    const internship = looksLikeInternship(`${title} ${employment} ${hay}`);
+    vacancies.push({
+      sourceName: `MyJobMag ${country} internships`,
+      company,
+      title,
+      descriptionHtml: description,
+      location: location.includes(country) ? location : `${location}, ${country}`,
+      url: new URL(path, origin).toString(),
+      salaryText: salary,
+      employment: internship ? "Internship" : employment,
+      category: internship ? "Internship" : "",
+      industryHint: industry,
+      level: internship ? "Internship" : "",
+      deadline,
+      postedAt,
+      internship,
+    });
+  }
+  return vacancies;
 }
 
 async function fromJobicy(query: string): Promise<RawVacancy[]> {
@@ -519,6 +630,9 @@ export async function runDiscovery(options: {
       ...filters.countries
         .filter((country) => MYJOBMAG_FEEDS[country])
         .map((country): [string, () => Promise<RawVacancy[]>] => [`MyJobMag ${country}`, () => fromMyJobMag(query, country)]),
+      ...filters.countries
+        .filter((country) => MYJOBMAG_INTERNSHIPS[country])
+        .map((country): [string, () => Promise<RawVacancy[]>] => [`MyJobMag ${country} internships`, () => fromMyJobMagInternships(query, country)]),
       ...(filters.countries.includes("South Africa")
         ? ([["Careers24", () => fromCareers24(query)]] as [string, () => Promise<RawVacancy[]>][])
         : []),
@@ -528,6 +642,8 @@ export async function runDiscovery(options: {
             ["Remotive", () => fromRemotive(query)],
             ["Jobicy", () => fromJobicy(query)],
             ["Himalayas", () => fromHimalayas(query)],
+            ["Remotive internships", () => fromRemotive(looksLikeInternship(query) || !query ? "internship" : `${query} internship`)],
+            ["Jobicy internships", () => fromJobicy("internship")],
           ] as [string, () => Promise<RawVacancy[]>][])
         : []),
     ];
@@ -541,13 +657,22 @@ export async function runDiscovery(options: {
     const companiesToEnrich: { id: string; website: string }[] = [];
     for (const vacancy of vacancies) {
       if (!vacancy.company.trim() || !vacancy.title.trim() || !vacancy.url.trim()) continue;
+      const internship = Boolean(vacancy.internship) || looksLikeInternship(vacancy.title);
+      if (/internships$/i.test(vacancy.sourceName) && !vacancy.sourceName.startsWith("MyJobMag") && !internship) continue;
       const description = htmlToText(vacancy.descriptionHtml || "");
       const combined = `${vacancy.title}\n${vacancy.location}\n${vacancy.category}\n${description}`;
       const country = inferCountry(vacancy.location) || inferCountry(description.slice(0, 400));
       const headline = inferIndustry(`${vacancy.industryHint ?? ""} ${vacancy.category} ${vacancy.title}`, industries);
       const industry = headline !== "Other" ? headline : inferIndustry(description.slice(0, 500), industries);
-      const category = categories.find((item) => `${vacancy.category} ${vacancy.title}`.toLowerCase().includes(item.toLowerCase())) || vacancy.category.slice(0, 80) || "Other";
-      if (!matchesFilters({ country, industry, category, location: vacancy.location }, filters)) continue;
+      const category = internship
+        ? "Internship"
+        : categories.find((item) => `${vacancy.category} ${vacancy.title}`.toLowerCase().includes(item.toLowerCase())) || vacancy.category.slice(0, 80) || "Other";
+      if (internship) {
+        const local = Boolean(country) && filters.countries.includes(country);
+        const remote = filters.remote && /\bremote\b|\bworldwide\b|\banywhere\b/i.test(vacancy.location) && openToAfrica(vacancy.location);
+        if (!local && !remote) continue;
+        if (filters.industries.length && !filters.industries.includes(industry)) continue;
+      } else if (!matchesFilters({ country, industry, category, location: vacancy.location }, filters)) continue;
       if (duplicateJob({ sourceUrl: vacancy.url, reference: extractReference(description), companyName: vacancy.company, title: vacancy.title, country })) {
         duplicates += 1;
         continue;
@@ -604,8 +729,8 @@ export async function runDiscovery(options: {
           salary_min: salary.min,
           salary_max: salary.max,
           currency: salary.currency,
-          employment_type: inferEmployment(`${vacancy.employment} ${vacancy.title} ${vacancy.location}`),
-          experience_level: inferLevel(`${vacancy.level} ${vacancy.title}`),
+          employment_type: internship ? "Internship" : inferEmployment(`${vacancy.employment} ${vacancy.title} ${vacancy.location}`),
+          experience_level: internship ? "Internship" : inferLevel(`${vacancy.level} ${vacancy.title}`),
           industry,
           category,
           deadline: vacancy.deadline || extractDeadline(description),

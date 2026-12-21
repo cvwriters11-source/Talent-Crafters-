@@ -11,7 +11,7 @@ export const dynamic = "force-dynamic";
 
 export default async function PhoneRegisterPage({ searchParams }: { searchParams: Promise<{ error?: string; next?: string }> }) {
   const query = await searchParams;
-  const next = query.next && query.next.startsWith("/") ? query.next : "";
+  const next = query.next && query.next.startsWith("/") && !query.next.startsWith("//") && !query.next.includes("\\") ? query.next : "";
   const googleHref = `/api/auth/google?${new URLSearchParams({ ...(next ? { next } : {}), intent: "apply" }).toString()}`;
   const signIn = `/login?${new URLSearchParams({ ...(next ? { next } : {}), intent: "apply" }).toString()}`;
   return (

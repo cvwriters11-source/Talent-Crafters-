@@ -489,6 +489,10 @@ export function createJob(input: Omit<JobRow, "id" | "created_at" | "updated_at"
   return id;
 }
 
+function keep<T>(value: T | undefined, current: T) {
+  return value === undefined ? current : value;
+}
+
 export function updateJob(id: string, fields: Partial<JobRow>) {
   const current = getJob(id);
   if (!current) return;
@@ -501,27 +505,27 @@ export function updateJob(id: string, fields: Partial<JobRow>) {
       published_at = ?, expired_at = ?
      WHERE id = ?`,
     [
-      fields.title ?? current.title,
-      fields.description ?? current.description,
-      fields.requirements ?? current.requirements,
-      fields.qualifications ?? current.qualifications,
-      fields.experience ?? current.experience,
-      fields.location ?? current.location,
-      fields.city ?? current.city,
-      fields.country ?? current.country,
-      fields.salary_text ?? current.salary_text,
-      fields.salary_min ?? current.salary_min,
-      fields.salary_max ?? current.salary_max,
-      fields.currency ?? current.currency,
-      fields.employment_type ?? current.employment_type,
-      fields.experience_level ?? current.experience_level,
-      fields.industry ?? current.industry,
-      fields.category ?? current.category,
-      fields.deadline ?? current.deadline,
-      fields.source_url ?? current.source_url,
-      fields.reference_code ?? current.reference_code,
+      keep(fields.title, current.title),
+      keep(fields.description, current.description),
+      keep(fields.requirements, current.requirements),
+      keep(fields.qualifications, current.qualifications),
+      keep(fields.experience, current.experience),
+      keep(fields.location, current.location),
+      keep(fields.city, current.city),
+      keep(fields.country, current.country),
+      keep(fields.salary_text, current.salary_text),
+      keep(fields.salary_min, current.salary_min),
+      keep(fields.salary_max, current.salary_max),
+      keep(fields.currency, current.currency),
+      keep(fields.employment_type, current.employment_type),
+      keep(fields.experience_level, current.experience_level),
+      keep(fields.industry, current.industry),
+      keep(fields.category, current.category),
+      keep(fields.deadline, current.deadline),
+      keep(fields.source_url, current.source_url),
+      keep(fields.reference_code, current.reference_code),
       status,
-      fields.rejection_reason ?? current.rejection_reason,
+      keep(fields.rejection_reason, current.rejection_reason),
       timestamp(),
       status === "published" ? current.published_at ?? timestamp() : current.published_at,
       status === "expired" ? current.expired_at ?? timestamp() : current.expired_at,
@@ -581,14 +585,20 @@ export function searchJobs(filters: JobFilters, publicOnly: boolean) {
     params.push(filters.origin);
   }
   if (filters.q) {
+    const internshipSearch = /\b(internships?|interns?|learnerships?|wil)\b/i.test(filters.q);
+    const internshipClause = `(j.employment_type = 'Internship' OR j.experience_level = 'Internship' OR j.category = 'Internship' OR lower(j.title) LIKE '%internship%' OR lower(j.title) LIKE '%learnership%' OR (' ' || lower(j.title) || ' ') LIKE '% intern %' OR (' ' || lower(j.title) || ' ') LIKE '% interns %')`;
     if (ftsEnabled()) {
       const terms = filters.q.split(/\s+/).map((term) => term.replace(/["'*]/g, "")).filter((term) => term.length > 1);
       if (terms.length) {
-        where.push("j.id IN (SELECT job_id FROM jobs_fts WHERE jobs_fts MATCH ?)");
+        const match = "j.id IN (SELECT job_id FROM jobs_fts WHERE jobs_fts MATCH ?)";
+        where.push(internshipSearch ? `(${match} OR ${internshipClause})` : match);
         params.push(terms.map((term) => `"${term}"*`).join(" AND "));
+      } else if (internshipSearch) {
+        where.push(internshipClause);
       }
     } else {
-      where.push("(j.title LIKE ? OR j.description LIKE ? OR c.name LIKE ?)");
+      const textMatch = "(j.title LIKE ? OR j.description LIKE ? OR c.name LIKE ?)";
+      where.push(internshipSearch ? `(${textMatch} OR ${internshipClause})` : textMatch);
       const like = `%${filters.q}%`;
       params.push(like, like, like);
     }
@@ -755,6 +765,16 @@ export function listCandidateApplications(userId: string) {
      WHERE a.candidate_user_id = ? ORDER BY a.created_at DESC`,
     [userId],
   );
+}
+
+export function candidateCvPaths(userId: string) {
+  const paths = new Set<string>();
+  const profile = getCandidate(userId);
+  if (profile?.cv_path) paths.add(profile.cv_path);
+  for (const row of all<{ cv_path: string | null }>("SELECT cv_path FROM applications WHERE candidate_user_id = ?", [userId])) {
+    if (row.cv_path) paths.add(row.cv_path);
+  }
+  return [...paths];
 }
 
 export function listJobApplications(jobId: string) {

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { JobDates } from "@/components/JobDates";
+import { JobPlace } from "@/components/JobPlace";
 import { LogoRail } from "@/components/LogoRail";
 import { PublicShell } from "@/components/SiteChrome";
 import { COUNTRIES } from "@/lib/constants";
@@ -36,7 +37,7 @@ export default async function HomePage() {
             <Link className="btn ghost" href="/register/candidate">Join as a candidate</Link>
           </div>
           <form className="search-card" action="/jobs">
-            <input name="q" placeholder="Job title or keyword" aria-label="Keyword" />
+            <input name="q" placeholder="Job title, internship, or keyword" aria-label="Keyword" />
             <select name="country" aria-label="Location" defaultValue="">
               <option value="">Any location</option>
               {COUNTRIES.map((country) => <option key={country}>{country}</option>)}
@@ -47,6 +48,7 @@ export default async function HomePage() {
             </select>
             <button className="btn">Search jobs</button>
           </form>
+          <p className="search-note"><Link href="/jobs?employment=Internship">Search internships</Link></p>
         </div>
         <div className="hero-photos" role="img" aria-label="A quiet executive office at night" />
       </section>
@@ -71,10 +73,9 @@ export default async function HomePage() {
           <div className="grid-3">
             {jobs.map((job) => (
               <Link key={job.id} href={`/jobs/${job.id}`} className="card job-card">
-                <p className="kicker">{job.company_name}</p>
+                <JobPlace company={job.company_name} city={job.city} country={job.country} location={job.location} />
                 <h3>{job.title}</h3>
                 <div className="meta">
-                  <span className="pill">{job.country || job.location || "Location advertised in the listing"}</span>
                   <span className="pill">{job.employment_type}</span>
                 </div>
                 <p className="muted">{job.salary_text || "Salary not advertised"}</p>

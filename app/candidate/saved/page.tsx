@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Dash } from "@/components/Dash";
 import { JobDates } from "@/components/JobDates";
+import { JobPlace } from "@/components/JobPlace";
 import { SubmitButton } from "@/components/SubmitButton";
 import { saveJobAction } from "@/lib/actions";
 import { requireUser } from "@/lib/auth";
@@ -17,7 +18,7 @@ export default async function SavedPage() {
         {jobs.map((job) => (
           <article key={job.id} className="card">
             <Link href={`/jobs/${job.id}`}><h3>{job.title}</h3></Link>
-            <p className="muted">{job.company_name}</p>
+            <JobPlace company={job.company_name} city={job.city} country={job.country} location={job.location} />
             <JobDates job={job} />
             <form action={saveJobAction}>
               <input type="hidden" name="jobId" value={job.id} />

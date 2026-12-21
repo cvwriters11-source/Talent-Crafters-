@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Flash } from "@/components/Flash";
 import { JobDates } from "@/components/JobDates";
+import { JobPlace } from "@/components/JobPlace";
 import { PublicShell } from "@/components/SiteChrome";
 import { COUNTRIES, EMPLOYMENT_TYPES, EXPERIENCE_LEVELS, SALARY_BANDS, STATUS_LABELS } from "@/lib/constants";
 import { listCategories, listIndustries, searchJobs } from "@/lib/repo";
@@ -80,14 +81,18 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
           </div>
           <button className="btn">Apply filters</button>
         </form>
+        <p className="search-note" style={{ marginBottom: "0.8rem" }}>
+          <Link href="/jobs">All vacancies</Link>
+          {" · "}
+          <Link href="/jobs?employment=Internship">Internships</Link>
+        </p>
         <p className="muted" style={{ marginBottom: "0.8rem" }}>{result.total} published {result.total === 1 ? "vacancy" : "vacancies"}</p>
         <div className="grid-3">
           {result.rows.map((job) => (
             <Link key={job.id} href={`/jobs/${job.id}`} className="card job-card">
-              <p className="kicker">{job.company_name}</p>
+              <JobPlace company={job.company_name} city={job.city} country={job.country} location={job.location} />
               <h3>{job.title}</h3>
               <div className="meta">
-                <span className="pill">{job.country || "Location in listing"}</span>
                 <span className="pill">{job.industry}</span>
                 <span className="pill">{job.employment_type}</span>
               </div>

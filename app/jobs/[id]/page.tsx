@@ -8,38 +8,10 @@ import { applyAction, saveJobAction } from "@/lib/actions";
 import { getCurrentUser } from "@/lib/auth";
 import { STATUS_LABELS } from "@/lib/constants";
 import { formatJobDate, jobPostedDate } from "@/lib/dates";
+import { countryCode, jobFlagCountry, jobPlace } from "@/lib/place";
 import { getCandidate, getJob, isSaved } from "@/lib/repo";
 
 export const dynamic = "force-dynamic";
-
-const COUNTRY_CODES: Record<string, string> = {
-  "south africa": "ZA",
-  nigeria: "NG",
-  kenya: "KE",
-  ghana: "GH",
-  egypt: "EG",
-  "united kingdom": "GB",
-  uk: "GB",
-  ireland: "IE",
-  germany: "DE",
-  netherlands: "NL",
-  france: "FR",
-  "united states": "US",
-  "united states of america": "US",
-  usa: "US",
-  canada: "CA",
-  "united arab emirates": "AE",
-  uae: "AE",
-  australia: "AU",
-  "new zealand": "NZ",
-  india: "IN",
-  singapore: "SG",
-  argentina: "AR",
-};
-
-function countryCode(country: string) {
-  return COUNTRY_CODES[country.trim().toLowerCase()] || "";
-}
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
   const job = getJob((await params).id);
@@ -54,8 +26,8 @@ export default async function JobPage({ params, searchParams }: { params: Promis
   if (!job || (job.status !== "published" && user?.role !== "admin" && user?.role !== "super_admin" && user?.id !== job?.posted_by)) notFound();
   const saved = user ? isSaved(user.id, job.id) : false;
   const profile = user?.role === "candidate" ? getCandidate(user.id) : null;
-  const country = job.country || job.location || "";
-  const flag = country && country.toLowerCase() !== "remote" ? countryCode(country) : "";
+  const country = jobPlace(job);
+  const flag = countryCode(jobFlagCountry(job));
   return (
     <PublicShell>
       <section className="wrap">
@@ -85,7 +57,7 @@ export default async function JobPage({ params, searchParams }: { params: Promis
         </div>
         <div className="meta" style={{ margin: "0.8rem 0 1.2rem" }}>
           <span className="pill">{job.company_name}</span>
-          <span className="pill">{job.country || job.location || "Location in the description"}</span>
+          <span className="pill">{country}</span>
           <span className="pill">{job.employment_type}</span>
           <span className="pill">{job.experience_level}</span>
           <span className="pill">{STATUS_LABELS[job.status] || job.status}</span>

@@ -16,7 +16,7 @@ export function Flash({ notice, error }: { notice?: string; error?: string }) {
       jobs: "Choose exactly two open vacancies to apply for.",
       closed: "This vacancy is not open for applications.",
       password: "The current password is wrong, or the new one is too short.",
-      confirm: "Type DELETE to confirm account removal.",
+      confirm: "Type DELETE to confirm removal.",
       forbidden: "Only the super administrator can change that account.",
       self: "You cannot change your own access from this screen.",
       applications: "This vacancy has applications, so it was kept. Archive it instead.",
@@ -50,6 +50,7 @@ export function Flash({ notice, error }: { notice?: string; error?: string }) {
     submitted: "The vacancy was submitted for administrator approval.",
     interview: "The interview invitation was sent.",
     deleted: "Your account and stored CV have been removed.",
+    removed: "That person and their stored CV have been removed.",
   };
   return <p className="notice">{notes[notice] || "Saved."}</p>;
 }

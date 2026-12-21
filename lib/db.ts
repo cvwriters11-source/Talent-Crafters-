@@ -3,7 +3,7 @@ import path from "path";
 import { randomBytes, scryptSync, timingSafeEqual } from "crypto";
 import { DatabaseSync } from "node:sqlite";
 import { CATEGORY_SEEDS, INDUSTRY_SEEDS } from "./constants";
-import { slugify } from "./extract";
+import { looksLikeInternship, slugify } from "./extract";
 
 const globalForDb = globalThis as unknown as { __tcDb?: DatabaseSync; __tcFts?: boolean };
 
@@ -480,6 +480,23 @@ export function getDb() {
   }
   globalForDb.__tcFts = fts;
   seed(db);
+  const mislabeled = db.prepare("SELECT id, title, description, category, experience_level FROM jobs WHERE employment_type = 'Internship' OR experience_level = 'Internship'").all() as { id: string; title: string; description: string; category: string | null; experience_level: string | null }[];
+  const relabel = db.prepare("UPDATE jobs SET employment_type = CASE WHEN employment_type = 'Internship' THEN 'Full-time' ELSE employment_type END, experience_level = CASE WHEN experience_level = 'Internship' THEN 'Mid-level' ELSE experience_level END WHERE id = ?");
+  for (const job of mislabeled) {
+    if (job.category === "Internship" || looksLikeInternship(`${job.title}\n${job.description}`)) continue;
+    relabel.run(job.id);
+  }
+  if (fts) {
+    db.exec(`DELETE FROM jobs_fts WHERE job_id NOT IN (SELECT id FROM jobs)`);
+    db.exec(`
+      INSERT INTO jobs_fts (job_id, title, company, description, location, industry, category)
+      SELECT j.id, j.title, c.name, j.description,
+        trim(coalesce(j.location, '') || ' ' || coalesce(j.city, '') || ' ' || coalesce(j.country, '')),
+        coalesce(j.industry, ''), coalesce(j.category, '')
+      FROM jobs j JOIN companies c ON c.id = j.company_id
+      WHERE j.id NOT IN (SELECT job_id FROM jobs_fts)
+    `);
+  }
   db.exec(`CREATE TABLE IF NOT EXISTS company_outreach (
     company_id TEXT PRIMARY KEY,
     email TEXT NOT NULL,

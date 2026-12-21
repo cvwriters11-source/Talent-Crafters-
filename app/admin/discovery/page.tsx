@@ -60,7 +60,7 @@ export default async function DiscoveryPage({ searchParams }: { searchParams: Pr
         <p className="muted">{scheduleNote(settings.running, settings.intervalMinutes, settings.lastScheduledAt)}</p>
         {activeRun ? <p className="notice">A search started at {activeRun.started_at} is still running. New vacancies will appear in Approvals when it finishes.</p> : null}
         <p className="muted">
-          Sources include MyJobMag, Careers24 IT jobs, and public job APIs. Company websites are opened only when robots.txt allows, and only a few per run.
+          Sources include MyJobMag jobs and internships, Careers24 IT jobs, and public job APIs. Each search also looks for internships. Company websites are opened only when robots.txt allows, and only a few per run.
           {" "}<Link href="/admin/approvals">Open the approval queue</Link>
           {stats.pending ? ` (${stats.pending} waiting)` : ""}.
         </p>

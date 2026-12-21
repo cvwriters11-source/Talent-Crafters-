@@ -11,7 +11,7 @@ export const dynamic = "force-dynamic";
 export default async function ProfilePage({ searchParams }: { searchParams: Promise<{ notice?: string; error?: string; next?: string }> }) {
   const user = await requireUser(["candidate"]);
   const query = await searchParams;
-  const next = query.next && query.next.startsWith("/") ? query.next : "";
+  const next = query.next && query.next.startsWith("/") && !query.next.startsWith("//") && !query.next.includes("\\") ? query.next : "";
   const profile = getCandidate(user.id);
   if (!profile) return null;
   return (

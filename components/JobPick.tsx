@@ -6,6 +6,7 @@ type OpenJob = {
   id: string;
   title: string;
   company_name: string;
+  city: string | null;
   country: string | null;
   location: string | null;
   industry: string | null;
@@ -37,7 +38,7 @@ export function JobPick({ jobs }: { jobs: OpenJob[] }) {
             <span>
               <strong>{job.title}</strong>
               <br />
-              {job.company_name} · {job.country || job.location || "Location in the listing"}
+              {job.company_name} · {[job.city, job.country || job.location].filter((part, index, parts) => part && parts.indexOf(part) === index).join(", ") || "Location in the listing"}
               {job.industry ? ` · ${job.industry}` : ""}
             </span>
           </label>

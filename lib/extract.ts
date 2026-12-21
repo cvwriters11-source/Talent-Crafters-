@@ -298,9 +298,13 @@ export function inferIndustry(text: string, known: string[]): string {
   return "Other";
 }
 
+export function looksLikeInternship(text: string): boolean {
+  return /\b(internships?|interns?|learnerships?|work[\s-]?integrated learning|wil)\b/i.test(text);
+}
+
 export function inferEmployment(text: string): string {
   const hay = text.toLowerCase();
-  if (hay.includes("intern")) return "Internship";
+  if (looksLikeInternship(hay)) return "Internship";
   if (hay.includes("part-time") || hay.includes("part time")) return "Part-time";
   if (hay.includes("contract")) return "Contract";
   if (hay.includes("temporary") || hay.includes("temp ")) return "Temporary";
@@ -311,7 +315,7 @@ export function inferEmployment(text: string): string {
 
 export function inferLevel(text: string): string {
   const hay = text.toLowerCase();
-  if (hay.includes("intern")) return "Internship";
+  if (looksLikeInternship(hay)) return "Internship";
   if (/\b(chief|director|head of|vp|vice president|executive)\b/.test(hay)) return "Executive";
   if (/\b(lead|principal|staff)\b/.test(hay)) return "Lead";
   if (hay.includes("senior") || hay.includes("sr.")) return "Senior";

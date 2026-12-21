@@ -15,6 +15,7 @@ import {
   addNamed,
   adminIds,
   audit,
+  candidateCvPaths,
   candidatesForField,
   completeCoachingSession,
   createApplication,
@@ -174,7 +175,7 @@ async function lodgeApplication(userId: string, fullName: string, cvPath: string
 }
 
 export async function registerCandidateAction(formData: FormData) {
-  if (clean(formData.get("website"))) redirect("/register/candidate?notice=sent");
+  if (clean(formData.get("company_site"))) redirect("/register/candidate?notice=sent");
   const firstName = clean(formData.get("firstName"), 60);
   const surname = clean(formData.get("surname"), 60);
   const fullName = `${firstName} ${surname}`.trim();
@@ -418,11 +419,15 @@ export async function updateRecruiterJobAction(formData: FormData) {
     city: clean(formData.get("city"), 80) || null,
     country: clean(formData.get("country"), 80) || null,
     salary_text: clean(formData.get("salaryText"), 120) || null,
+    salary_min: Number.isFinite(Number(formData.get("salaryMin"))) && Number(formData.get("salaryMin")) > 0 ? Math.round(Number(formData.get("salaryMin"))) : null,
+    salary_max: Number.isFinite(Number(formData.get("salaryMax"))) && Number(formData.get("salaryMax")) > 0 ? Math.round(Number(formData.get("salaryMax"))) : null,
+    currency: clean(formData.get("currency"), 8) || null,
     employment_type: clean(formData.get("employment"), 40) || null,
     experience_level: clean(formData.get("level"), 40) || null,
     industry: clean(formData.get("industry"), 80) || null,
     category: clean(formData.get("category"), 80) || null,
     deadline: clean(formData.get("deadline"), 10) || null,
+    reference_code: clean(formData.get("reference"), 40) || null,
     status: job.status === "published" || job.status === "approved" ? "pending" : job.status,
   });
   for (const admin of adminIds()) {
@@ -493,9 +498,8 @@ export async function scheduleInterviewAction(formData: FormData) {
   const mode = clean(formData.get("mode"), 20);
   const place = clean(formData.get("place"), 300);
   const message = multiline(formData.get("message"), 2000);
-  if (!when || !mode || !place) {
-    redirect(`${staff ? "/admin" : "/recruiter"}/applicants/${application.id}?error=invalid`);
-  }
+  const back = staff ? `/admin/applications/${application.id}` : `/recruiter/applicants/${application.id}`;
+  if (!when || !mode || !place) redirect(`${back}?error=invalid`);
   createInterview({ applicationId: application.id, scheduledAt: when.replace("T", " "), mode, place, message, createdBy: user.id });
   setApplicationStatus(application.id, "interview", user.id, message || "Interview scheduled");
   await notify({
@@ -505,7 +509,6 @@ export async function scheduleInterviewAction(formData: FormData) {
     href: "/candidate/interviews",
     whatsapp: true,
   });
-  const back = staff ? `/admin/applications/${application.id}` : `/recruiter/applicants/${application.id}`;
   redirect(`${back}?notice=interview`);
 }
 
@@ -517,7 +520,8 @@ export async function messageAction(formData: FormData) {
   const allowed = user.id === application.candidate_user_id || user.id === application.owner_user_id || staff;
   if (!allowed) redirect("/");
   const body = multiline(formData.get("body"), 4000);
-  if (body.length < 1) redirect(`/candidate/applications/${application.id}?error=invalid`);
+  const href = user.role === "candidate" ? `/candidate/applications/${application.id}` : staff ? `/admin/applications/${application.id}` : `/recruiter/applicants/${application.id}`;
+  if (body.length < 1) redirect(`${href}?error=invalid`);
   addMessage(application.id, user.id, body);
   const recipient = user.id === application.candidate_user_id ? application.owner_user_id : application.candidate_user_id;
   if (recipient) {
@@ -528,7 +532,6 @@ export async function messageAction(formData: FormData) {
       if (admin.id !== user.id) await notify({ userId: admin.id, title: "Candidate message", body: body.slice(0, 180), href: `/admin/applications/${application.id}` });
     }
   }
-  const href = user.role === "candidate" ? `/candidate/applications/${application.id}` : staff ? `/admin/applications/${application.id}` : `/recruiter/applicants/${application.id}`;
   redirect(`${href}?notice=sent`);
 }
 
@@ -548,6 +551,19 @@ export async function setAccountStatusAction(formData: FormData) {
     href: homeForRole(user.role),
   });
   redirect(user.role === "candidate" ? "/admin/candidates?notice=saved" : "/admin/recruiters?notice=saved");
+}
+
+export async function deleteCandidateAction(formData: FormData) {
+  const actor = await requireUser(["admin", "super_admin"]);
+  const user = getUserById(clean(formData.get("userId"), 80));
+  if (!user || user.role !== "candidate") redirect("/admin/candidates?error=invalid");
+  if (user.id === actor.id) redirect("/admin/candidates?error=self");
+  if (clean(formData.get("confirm")).toUpperCase() !== "DELETE") redirect("/admin/candidates?error=confirm");
+  for (const cvPath of candidateCvPaths(user.id)) removeCv(cvPath);
+  audit(actor.id, "delete_account", "user", user.id, user.email);
+  deleteUser(user.id);
+  revalidatePath("/admin/candidates");
+  redirect("/admin/candidates?notice=removed");
 }
 
 const jobDecisions: Record<string, string> = {

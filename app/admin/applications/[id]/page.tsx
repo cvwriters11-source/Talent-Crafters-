@@ -20,7 +20,7 @@ export default async function AdminApplication({ params, searchParams }: { param
       <article className="card">
         <h2>{application.full_name}</h2>
         <p>{application.title} at {application.company_name}</p>
-        <p>{application.email} · {application.phone}</p>
+        <p>{[application.email, application.phone].filter(Boolean).join(" · ")}</p>
         {application.cv_path && <p><a href={`/api/files/cv?user=${application.candidate_user_id}&application=${application.id}`}>Download CV</a></p>}
       </article>
       <form action={reviewApplicationAction} className="card" style={{ marginTop: "0.8rem", display: "grid", gap: "0.5rem" }}>

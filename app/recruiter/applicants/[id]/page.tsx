@@ -24,7 +24,7 @@ export default async function ApplicantReview({ params, searchParams }: { params
         <div style={{ display: "grid", gap: "0.8rem" }}>
           <article className="card">
             <h2>{application.full_name}</h2>
-            <p>{application.title} · {application.email} · {application.phone}</p>
+            <p>{[application.title, application.email, application.phone].filter(Boolean).join(" · ")}</p>
             <p>{profile?.qualification} · {profile?.years_experience} years · {profile?.location}</p>
             {application.note && <p style={{ marginTop: "0.6rem" }}>{application.note}</p>}
             {application.cv_path && <p style={{ marginTop: "0.6rem" }}><a className="btn small" href={`/api/files/cv?user=${application.candidate_user_id}&application=${application.id}`}>Download CV</a></p>}
