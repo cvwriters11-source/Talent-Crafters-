@@ -6,8 +6,9 @@ import { PublicShell } from "@/components/SiteChrome";
 import { PasswordInput } from "@/components/PasswordInput";
 import { SubmitButton } from "@/components/SubmitButton";
 import { registerCandidateAction } from "@/lib/actions";
+import { catalogueSearch, LIVE_SITE, usesLiveCatalogue } from "@/lib/catalogue";
 import { COUNTRIES, QUALIFICATIONS } from "@/lib/constants";
-import { listIndustries, searchJobs } from "@/lib/repo";
+import { listIndustries } from "@/lib/repo";
 
 export const metadata: Metadata = { title: "Candidate registration" };
 export const dynamic = "force-dynamic";
@@ -15,7 +16,8 @@ export const dynamic = "force-dynamic";
 export default async function CandidateRegisterPage({ searchParams }: { searchParams: Promise<{ error?: string; notice?: string }> }) {
   const query = await searchParams;
   const industries = listIndustries();
-  const openJobs = searchJobs({ pageSize: 40 }, true).rows;
+  const openJobs = (await catalogueSearch({ pageSize: 40 })).rows;
+  const liveCatalogue = usesLiveCatalogue();
   return (
     <PublicShell>
       <section className="wrap" style={{ maxWidth: 860, margin: "0 auto" }}>
@@ -23,11 +25,17 @@ export default async function CandidateRegisterPage({ searchParams }: { searchPa
         <h1 style={{ fontSize: "3.2rem" }}>Create your profile</h1>
         <p className="muted" style={{ margin: "0.6rem 0 1rem" }}>Only a registered candidate can apply. Choose your field and two open vacancies. When a new role is published in that field, you will get a notification to apply. Accounts stay pending until an administrator approves them.</p>
         <Flash notice={query.notice} error={query.error} />
-        <div className="card" style={{ display: "grid", gap: "0.8rem", marginBottom: "1rem" }}>
+        {liveCatalogue && (
+          <div className="card" style={{ display: "grid", gap: "0.8rem", marginBottom: "1rem" }}>
+            <p>Registration and applications are stored on talentcrafters.co.za, where the published vacancies live.</p>
+            <a className="btn" href={`${LIVE_SITE}/register/candidate`}>Register on talentcrafters.co.za</a>
+          </div>
+        )}
+        {!liveCatalogue && <div className="card" style={{ display: "grid", gap: "0.8rem", marginBottom: "1rem" }}>
           <a className="btn" href="/api/auth/google" style={{ width: "100%" }}>Continue with Google</a>
           <Link className="btn ghost" href="/register/phone" style={{ width: "100%" }}>Sign up with a phone number and password</Link>
-        </div>
-        <form action={registerCandidateAction} className="card" style={{ display: "grid", gap: "0.8rem" }}>
+        </div>}
+        {!liveCatalogue && <form action={registerCandidateAction} className="card" style={{ display: "grid", gap: "0.8rem" }}>
           <input className="sr-only" name="company_site" tabIndex={-1} autoComplete="off" aria-hidden="true" />
           <div className="field-row">
             <label>Name<input name="firstName" required autoComplete="given-name" /></label>
@@ -64,7 +72,7 @@ export default async function CandidateRegisterPage({ searchParams }: { searchPa
           <label className="check-grid"><span><input type="checkbox" name="whatsapp" value="yes" /> Send WhatsApp job alerts from 061 128 3930 when a new vacancy is published</span></label>
           <label className="check-grid"><span><input type="checkbox" name="consent" value="yes" required /> I agree to the processing of my profile and CV as described in the <Link href="/privacy">privacy notice</Link>.</span></label>
           {openJobs.length >= 2 ? <SubmitButton>Submit registration</SubmitButton> : null}
-        </form>
+        </form>}
       </section>
     </PublicShell>
   );

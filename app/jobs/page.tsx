@@ -4,8 +4,9 @@ import { Flash } from "@/components/Flash";
 import { JobDates } from "@/components/JobDates";
 import { JobPlace } from "@/components/JobPlace";
 import { PublicShell } from "@/components/SiteChrome";
+import { catalogueSearch } from "@/lib/catalogue";
 import { COUNTRIES, EMPLOYMENT_TYPES, EXPERIENCE_LEVELS, SALARY_BANDS, STATUS_LABELS } from "@/lib/constants";
-import { listCategories, listIndustries, searchJobs } from "@/lib/repo";
+import { listCategories, listIndustries } from "@/lib/repo";
 
 export const metadata: Metadata = { title: "Jobs" };
 export const dynamic = "force-dynamic";
@@ -13,7 +14,7 @@ export const dynamic = "force-dynamic";
 export default async function JobsPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const query = await searchParams;
   const page = Number(query.page || 1);
-  const result = searchJobs({
+  const result = await catalogueSearch({
     q: query.q,
     company: query.company,
     country: query.country,
@@ -24,7 +25,7 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
     level: query.level,
     category: query.category,
     page,
-  }, true);
+  });
   const industries = listIndustries();
   const preserve = new URLSearchParams();
   for (const [key, value] of Object.entries(query)) {
@@ -40,7 +41,7 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
         <Flash error={query.error} />
         <form className="card" action="/jobs" style={{ marginBottom: "1rem" }}>
           <div className="filters">
-            <label>Title<input name="q" defaultValue={query.q || ""} placeholder="Search by title" /></label>
+            <label>Title<input name="q" defaultValue={query.q || ""} placeholder="Job title, internship, or keyword" /></label>
             <label>Company<input name="company" defaultValue={query.company || ""} /></label>
             <label>Country
               <select name="country" defaultValue={query.country || ""}>

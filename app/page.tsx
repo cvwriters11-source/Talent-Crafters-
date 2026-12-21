@@ -3,8 +3,9 @@ import { JobDates } from "@/components/JobDates";
 import { JobPlace } from "@/components/JobPlace";
 import { LogoRail } from "@/components/LogoRail";
 import { PublicShell } from "@/components/SiteChrome";
+import { catalogueEmployers, catalogueSearch } from "@/lib/catalogue";
 import { COUNTRIES } from "@/lib/constants";
-import { content, featuredEmployers, listCategories, listIndustries, listTestimonials, searchJobs } from "@/lib/repo";
+import { content, listCategories, listIndustries, listTestimonials } from "@/lib/repo";
 
 export const dynamic = "force-dynamic";
 
@@ -17,8 +18,8 @@ const photos = [
 
 export default async function HomePage() {
   const copy = content();
-  const jobs = searchJobs({ pageSize: 6 }, true).rows;
-  const employers = featuredEmployers();
+  const jobs = (await catalogueSearch({ pageSize: 6 })).rows;
+  const employers = await catalogueEmployers();
   const industries = listIndustries();
   const categories = listCategories();
   const quotes = listTestimonials(true);

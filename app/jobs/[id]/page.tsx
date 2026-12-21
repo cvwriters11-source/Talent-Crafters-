@@ -6,26 +6,29 @@ import { PublicShell } from "@/components/SiteChrome";
 import { SubmitButton } from "@/components/SubmitButton";
 import { applyAction, saveJobAction } from "@/lib/actions";
 import { getCurrentUser } from "@/lib/auth";
+import { catalogueJob, LIVE_SITE, usesLiveCatalogue } from "@/lib/catalogue";
 import { STATUS_LABELS } from "@/lib/constants";
 import { formatJobDate, jobPostedDate } from "@/lib/dates";
 import { countryCode, jobFlagCountry, jobPlace } from "@/lib/place";
-import { getCandidate, getJob, isSaved } from "@/lib/repo";
+import { getCandidate, isSaved } from "@/lib/repo";
 
 export const dynamic = "force-dynamic";
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
-  const job = getJob((await params).id);
+  const job = await catalogueJob((await params).id);
   return { title: job?.title || "Vacancy" };
 }
 
 export default async function JobPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ error?: string }> }) {
   const { id } = await params;
   const query = await searchParams;
-  const job = getJob(id);
+  const job = await catalogueJob(id);
   const user = await getCurrentUser();
   if (!job || (job.status !== "published" && user?.role !== "admin" && user?.role !== "super_admin" && user?.id !== job?.posted_by)) notFound();
-  const saved = user ? isSaved(user.id, job.id) : false;
-  const profile = user?.role === "candidate" ? getCandidate(user.id) : null;
+  const liveJob = usesLiveCatalogue() && job.status === "published";
+  const liveHref = `${LIVE_SITE}/jobs/${job.id}`;
+  const saved = user && !liveJob ? isSaved(user.id, job.id) : false;
+  const profile = user?.role === "candidate" && !liveJob ? getCandidate(user.id) : null;
   const country = jobPlace(job);
   const flag = countryCode(jobFlagCountry(job));
   return (
@@ -47,7 +50,10 @@ export default async function JobPage({ params, searchParams }: { params: Promis
               )}
             </p>
           </div>
-          {user?.role === "candidate" && job.status === "published" && (
+          {liveJob && (
+            <a className="btn ghost" href={liveHref}>Save or apply on talentcrafters.co.za</a>
+          )}
+          {!liveJob && user?.role === "candidate" && job.status === "published" && (
             <form action={saveJobAction}>
               <input type="hidden" name="jobId" value={job.id} />
               <input type="hidden" name="return" value={`/jobs/${job.id}`} />
@@ -73,16 +79,22 @@ export default async function JobPage({ params, searchParams }: { params: Promis
           {job.status === "published" && (
             <article className="card">
               <h3>Apply</h3>
-              {!user && (
+              {liveJob && (
+                <div style={{ display: "grid", gap: "0.6rem" }}>
+                  <p className="muted">This vacancy is published on talentcrafters.co.za. Apply there so the application is stored with the live catalogue.</p>
+                  <a className="btn" href={liveHref} style={{ width: "100%" }}>Apply on talentcrafters.co.za</a>
+                </div>
+              )}
+              {!liveJob && !user && (
                 <div style={{ display: "grid", gap: "0.6rem" }}>
                   <p className="muted">Read the vacancy, then apply. You will be asked to sign in or sign up with Google, or with your phone number and password.</p>
                   <Link className="btn" href={`/login?next=${encodeURIComponent(`/jobs/${job.id}`)}&intent=apply`} style={{ width: "100%" }}>Apply</Link>
                 </div>
               )}
-              {user && user.role !== "candidate" && <p className="muted">Applications are submitted from candidate accounts.</p>}
-              {user?.role === "candidate" && user.status !== "active" && <p>Your account must be approved before you can apply.</p>}
-              {user?.role === "candidate" && user.status === "active" && !profile?.cv_path && <p><Link href="/candidate/cv">Upload a CV</Link> before applying.</p>}
-              {user?.role === "candidate" && user.status === "active" && profile?.cv_path && (
+              {!liveJob && user && user.role !== "candidate" && <p className="muted">Applications are submitted from candidate accounts.</p>}
+              {!liveJob && user?.role === "candidate" && user.status !== "active" && <p>Your account must be approved before you can apply.</p>}
+              {!liveJob && user?.role === "candidate" && user.status === "active" && !profile?.cv_path && <p><Link href="/candidate/cv">Upload a CV</Link> before applying.</p>}
+              {!liveJob && user?.role === "candidate" && user.status === "active" && profile?.cv_path && (
                 <form action={applyAction} style={{ display: "grid", gap: "0.7rem" }}>
                   <input type="hidden" name="jobId" value={job.id} />
                   <p className="muted">Your saved CV, {profile.cv_original_name}, will be attached.</p>
