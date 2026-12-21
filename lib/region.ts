@@ -1,5 +1,6 @@
 import { HIRING_COUNTRIES } from "./constants";
 import { notify, sendPlainEmail } from "./notify";
+import { whatsappJobsTemplate } from "./whatsapp";
 import {
   candidatesForAnnouncement,
   createApplication,
@@ -88,7 +89,15 @@ export async function announceNewJobs(count: number) {
       ? "A new vacancy has just been published on Talent Crafters. Sign in to see it and apply."
       : `${count} new vacancies have just been published on Talent Crafters. Sign in to see them and apply.`;
   for (const candidate of recipients) {
-    await notify({ userId: candidate.id, title: NEW_JOBS_TITLE, body: `${body}\n\n${siteUrl()}/jobs`, href: "/jobs" });
+    const firstName = candidate.first_name || candidate.full_name.split(" ")[0] || "there";
+    await notify({
+      userId: candidate.id,
+      title: NEW_JOBS_TITLE,
+      body: `${body}\n\n${siteUrl()}/jobs`,
+      href: "/jobs",
+      whatsapp: true,
+      whatsappTemplate: { name: whatsappJobsTemplate(), body: [firstName, body] },
+    });
   }
   return recipients.length;
 }

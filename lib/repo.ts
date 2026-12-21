@@ -1144,10 +1144,11 @@ export function saveOutreach(companyId: string, email: string, status: string) {
 }
 
 export function candidatesForAnnouncement(title: string, since: string, limit: number) {
-  return all<{ id: string }>(
-    `SELECT u.id
+  return all<{ id: string; first_name: string | null; full_name: string }>(
+    `SELECT u.id, cp.first_name, cp.full_name
      FROM users u JOIN candidate_profiles cp ON cp.user_id = u.id
-     WHERE u.role = 'candidate' AND u.status IN ('active', 'pending') AND cp.email_opt_in = 1
+     WHERE u.role = 'candidate' AND u.status IN ('active', 'pending')
+       AND (cp.email_opt_in = 1 OR (cp.whatsapp_opt_in = 1 AND cp.phone != ''))
        AND (SELECT COUNT(*) FROM notifications n WHERE n.user_id = u.id AND n.title = ? AND n.created_at >= ?) < ?`,
     [title, since, limit],
   );

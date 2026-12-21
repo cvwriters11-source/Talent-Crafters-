@@ -33,7 +33,7 @@ export default async function PhoneRegisterPage({ searchParams }: { searchParams
           <label>Phone number<input name="phone" required autoComplete="tel" /></label>
           <label>Password<PasswordInput name="password" required minLength={8} autoComplete="new-password" /></label>
           <p className="muted">Use at least 8 characters, with a letter and a number.</p>
-          <label className="check-grid"><span><input type="checkbox" name="consent" value="yes" required /> I agree to the processing of my profile as described in the <Link href="/privacy">privacy notice</Link>.</span></label>
+          <label className="check-grid"><span><input type="checkbox" name="consent" value="yes" required /> I agree to the processing of my profile as described in the <Link href="/privacy">privacy notice</Link>. When a new job is published, Talent Crafters will send a WhatsApp message to this number from 061 128 3930. You can switch WhatsApp alerts off in your profile, or reply STOP.</span></label>
           <SubmitButton>Create account</SubmitButton>
         </form>
         <p style={{ marginTop: "1rem" }}>Already registered? <Link href={signIn}>Sign in</Link></p>

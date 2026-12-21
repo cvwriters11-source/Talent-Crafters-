@@ -2,7 +2,7 @@ export function Flash({ notice, error }: { notice?: string; error?: string }) {
   if (error) {
     const errors: Record<string, string> = {
       auth: "That phone number, email, or password is not correct.",
-      google: "Google sign-in is not available yet. Use your phone number and password, or ask the administrator to connect Google.",
+      google: "Google sign-in did not finish. Try again, or use your phone number and password.",
       phone: "Add your phone number before you continue.",
       rate: "Too many attempts. Wait a few minutes and try again.",
       suspended: "This account is suspended.",

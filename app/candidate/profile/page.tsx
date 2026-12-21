@@ -35,7 +35,7 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
         </div>
         <label>Highest qualification<select name="qualification" defaultValue={profile.qualification}>{QUALIFICATIONS.map((item) => <option key={item}>{item}</option>)}</select></label>
         <label>Short introduction<textarea name="bio" defaultValue={profile.bio || ""} /></label>
-        <label className="check-grid"><span><input type="checkbox" name="whatsapp" value="yes" defaultChecked={profile.whatsapp_opt_in === 1} /> WhatsApp notifications when configured</span></label>
+        <label className="check-grid"><span><input type="checkbox" name="whatsapp" value="yes" defaultChecked={profile.whatsapp_opt_in === 1} /> WhatsApp job alerts from 061 128 3930 when a new vacancy is published</span></label>
         <label className="check-grid"><span><input type="checkbox" name="emailOpt" value="yes" defaultChecked={profile.email_opt_in === 1} /> Email notifications</span></label>
         <SubmitButton>Save profile</SubmitButton>
       </form>

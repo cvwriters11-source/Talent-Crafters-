@@ -28,7 +28,7 @@ export default async function AdminNotifications({ searchParams }: { searchParam
         <label>Title<input name="title" required /></label>
         <label>Message<textarea name="body" required /></label>
         <SubmitButton>Send</SubmitButton>
-        <p className="muted">In-platform notices are always stored. Email is sent when SMTP is configured. WhatsApp is sent only for application events when a webhook is configured and the candidate opted in.</p>
+        <p className="muted">In-platform notices are always stored. Email is sent when SMTP is configured. WhatsApp job alerts are sent from 061 128 3930 to phone-number registrations and to candidates who opted in. New admin notifications are also sent on WhatsApp to 061 128 3930 with a sign-in link to the dashboard.</p>
       </form>
       <form action={markReadAction} style={{ marginTop: "1rem" }}><button className="btn small ghost">Mark my notices read</button></form>
       <div style={{ display: "grid", gap: "0.5rem", marginTop: "0.7rem" }}>

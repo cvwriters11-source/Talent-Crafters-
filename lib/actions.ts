@@ -138,7 +138,7 @@ export async function registerPhoneAction(formData: FormData) {
     cv_original_name: null,
     cv_updated_at: null,
     bio: null,
-    whatsapp_opt_in: 0,
+    whatsapp_opt_in: 1,
     email_opt_in: 0,
   });
   audit(userId, "register", "candidate", userId, phone);

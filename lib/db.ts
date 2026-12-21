@@ -460,6 +460,16 @@ export function getDb() {
   if (!userColumns.some((column) => column.name === "google_sub")) {
     db.exec("ALTER TABLE users ADD COLUMN google_sub TEXT");
   }
+  const phoneAlerts = db.prepare("SELECT value FROM settings WHERE key = 'whatsapp_phone_alerts_v1'").get() as { value: string } | undefined;
+  if (!phoneAlerts) {
+    db.exec(`
+      UPDATE candidate_profiles
+      SET whatsapp_opt_in = 1
+      WHERE phone != ''
+        AND user_id IN (SELECT id FROM users WHERE email LIKE 'phone.%@phone.talentcrafters.local')
+    `);
+    db.prepare("INSERT OR IGNORE INTO settings (key, value) VALUES (?, ?)").run("whatsapp_phone_alerts_v1", "1");
+  }
 
   let fts = false;
   try {

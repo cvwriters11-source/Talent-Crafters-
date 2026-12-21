@@ -61,7 +61,7 @@ export default async function CandidateRegisterPage({ searchParams }: { searchPa
             <JobPick jobs={openJobs.map((job) => ({ id: job.id, title: job.title, company_name: job.company_name || "Employer", country: job.country, location: job.location, industry: job.industry }))} />
           )}
           <label>CV upload<input name="cv" type="file" accept=".pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document" required /></label>
-          <label className="check-grid"><span><input type="checkbox" name="whatsapp" value="yes" /> Send optional WhatsApp updates when a provider is configured</span></label>
+          <label className="check-grid"><span><input type="checkbox" name="whatsapp" value="yes" /> Send WhatsApp job alerts from 061 128 3930 when a new vacancy is published</span></label>
           <label className="check-grid"><span><input type="checkbox" name="consent" value="yes" required /> I agree to the processing of my profile and CV as described in the <Link href="/privacy">privacy notice</Link>.</span></label>
           <SubmitButton>Submit registration</SubmitButton>
         </form>

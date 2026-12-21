@@ -14,6 +14,54 @@ export function googleAuthReady() {
   return Boolean(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET);
 }
 
+const PUBLIC_HOSTS = new Set([
+  "talentcrafters.co.za",
+  "www.talentcrafters.co.za",
+  "talent-crafters-red.vercel.app",
+]);
+
+function firstHeader(request: Request, name: string) {
+  return request.headers.get(name)?.split(",")[0]?.trim() || "";
+}
+
+function hostnameOf(host: string) {
+  return host.replace(/:\d+$/, "").toLowerCase();
+}
+
+function isLocalHost(host: string) {
+  return /^(localhost|127\.0\.0\.1)(:\d+)?$/i.test(host);
+}
+
+export function publicOrigin(request: Request) {
+  const url = new URL(request.url);
+  const candidates = [
+    firstHeader(request, "x-forwarded-host"),
+    firstHeader(request, "host"),
+    url.host,
+  ].filter(Boolean);
+
+  for (const host of candidates) {
+    const name = hostnameOf(host);
+    if (PUBLIC_HOSTS.has(name) || name.endsWith(".vercel.app")) {
+      const proto = firstHeader(request, "x-forwarded-proto").toLowerCase() === "http" ? "http" : "https";
+      return `${proto}://${name}`;
+    }
+  }
+
+  const localHost = candidates.find((host) => isLocalHost(host));
+  const configured = (process.env.NEXT_PUBLIC_SITE_URL || "").replace(/\/$/, "");
+  if (
+    localHost &&
+    process.env.NODE_ENV === "production" &&
+    /^https:\/\/(www\.)?talentcrafters\.co\.za$/i.test(configured)
+  ) {
+    return configured;
+  }
+  if (localHost) return `http://${localHost.includes(":") ? localHost : `${hostnameOf(localHost)}:3000`}`;
+  if (configured) return configured;
+  return url.origin;
+}
+
 export function googleRedirectUri(origin: string) {
   return `${origin}/api/auth/google/callback`;
 }
@@ -42,6 +90,26 @@ type GoogleProfile = {
   name?: string;
 };
 
+async function exchangeGoogleCode(body: string) {
+  const endpoints = [
+    "https://www.googleapis.com/oauth2/v4/token",
+    "https://oauth2.googleapis.com/token",
+  ];
+  let lastError: unknown;
+  for (const endpoint of endpoints) {
+    try {
+      return await fetch(endpoint, {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body,
+      });
+    } catch (error) {
+      lastError = error;
+    }
+  }
+  throw lastError instanceof Error ? lastError : new Error("Google token exchange failed");
+}
+
 export async function googleProfileFromCode(origin: string, code: string) {
   const body = new URLSearchParams({
     code,
@@ -50,11 +118,7 @@ export async function googleProfileFromCode(origin: string, code: string) {
     redirect_uri: googleRedirectUri(origin),
     grant_type: "authorization_code",
   });
-  const tokenResponse = await fetch("https://oauth2.googleapis.com/token", {
-    method: "POST",
-    headers: { "Content-Type": "application/x-www-form-urlencoded" },
-    body,
-  });
+  const tokenResponse = await exchangeGoogleCode(body.toString());
   if (!tokenResponse.ok) throw new Error("Google token exchange failed");
   const token = (await tokenResponse.json()) as { access_token?: string };
   if (!token.access_token) throw new Error("Google did not return an access token");
